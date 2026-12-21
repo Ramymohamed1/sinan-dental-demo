@@ -17,6 +17,17 @@ const { egpToPiasters } = require('../domain/money');
 function staffRoutes(db) {
   const router = express.Router();
 
+  // A doctor may only open the file of a patient they have actually seen; the booking
+  // route already applied that rule, the patient route did not.
+  const requirePatientAccess = (req) => {
+    if (req.staff.role !== 'doctor') return;
+    const patientId = Number(req.params.id);
+    const own = db
+      .prepare('SELECT 1 FROM bookings WHERE patient_id = ? AND doctor_id = ? LIMIT 1')
+      .get(patientId, req.staff.doctorId);
+    if (!own) throw new AppError('FORBIDDEN', { messageAr: 'المريض ده مش عندك.' });
+  };
+
   const requireBookingAccess = (req) => {
     const booking = getBookingByCode(db, req.params.code);
     if (!booking) throw new AppError('NOT_FOUND');
@@ -53,6 +64,7 @@ function staffRoutes(db) {
 
   router.get('/api/staff/patients/:id', requireStaff, (req, res, next) => {
     try {
+      requirePatientAccess(req);
       res.json(patientFile(db, Number(req.params.id)));
     } catch (err) {
       next(err);
@@ -139,6 +151,7 @@ function staffRoutes(db) {
 
   router.post('/api/staff/patients/:id/tooth', requireStaff, requireRole('admin', 'doctor'), requireCsrf, (req, res, next) => {
     try {
+      requirePatientAccess(req);
       const tooth = setTooth(db, {
         patientId: Number(req.params.id),
         tooth: req.body.tooth,
@@ -196,6 +209,7 @@ function staffRoutes(db) {
 
   router.get('/staff/patients/:id', requireStaff, (req, res, next) => {
     try {
+      requirePatientAccess(req);
       renderPage(req, res, patientPage, { file: patientFile(db, Number(req.params.id)) });
     } catch (err) {
       next(err);
@@ -301,6 +315,7 @@ function staffRoutes(db) {
     requireRole('admin', 'doctor'),
     requireCsrf,
     formAction((req) => {
+      requirePatientAccess(req);
       setTooth(db, {
         patientId: Number(req.params.id),
         tooth: req.body.tooth,
