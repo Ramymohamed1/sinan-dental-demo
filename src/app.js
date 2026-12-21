@@ -42,9 +42,13 @@ function createApp({ db, conf = config } = {}) {
 
   // Anything that can carry a patient's name, phone, intake or deposit state must not sit
   // in a browser or shared cache. The public catalog is the only thing worth caching.
+  // `/api/bookings/:code` is on the list too: it needs the booking code and the phone to
+  // read, so it is patient data even though the patient's name is not in the body, and it
+  // used to be the one code-scoped route left out.
   const PRIVATE = [
     /^\/api\/staff\b/,
     /^\/api\/manage\b/,
+    /^\/api\/bookings\/[^/]+$/,
     /^\/api\/bookings\/[^/]+\/deposit$/,
     /^\/api\/payments\/[^/]+$/,
     /^\/staff\b/,

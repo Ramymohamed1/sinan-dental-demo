@@ -227,3 +227,23 @@ test('a booking on an existing patient phone does not rename that patient', asyn
   assert.equal(view.body.patient.name, 'اسم مختلف');
   await server.close();
 });
+
+test('a code-scoped booking read is never cached', async () => {
+  const { db } = freshDb();
+  const server = await startServer(db);
+  const date = openDate(db);
+  const created = await server.req('POST', '/api/bookings', {
+    body: { service: 'consultation', date, time: '10:00', phone: PHONE },
+    headers: { 'idempotency-key': 'cache-0001' },
+  });
+  const code = created.body.code;
+  for (const [method, url] of [
+    ['GET', `/api/bookings/${code}`],
+    ['GET', `/api/bookings/${code}/deposit`],
+  ]) {
+    const response = await server.req(method, url, { headers: { 'x-booking-phone': PHONE } });
+    assert.equal(response.status, 200, response.text);
+    assert.match(String(response.headers.get('cache-control')), /no-store/, `${url}: ${response.headers.get('cache-control')}`);
+  }
+  await server.close();
+});
