@@ -47,9 +47,14 @@ test('a doctor sees only their own day and cannot record money', async () => {
 
   // A real booking on this doctor's day. It is HELD at first, so it must not appear
   // in the queue, and a doctor may not record money on it.
+  //
+  // The phone is a fresh number, not a demo patient's: the seed now puts the patient's
+  // phone on every demo booking (so those bookings can be opened through the patient
+  // manage flow), and the demo patient who owns the two open holds is already at the
+  // MAX_ACTIVE_HOLDS_PER_PHONE cap.
   const date = openDate(db, 4);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', date, time: '18:00', phone: '01000000002' },
+    body: { service: 'root-canal', date, time: '18:00', phone: '01055501234' },
     headers: { 'idempotency-key': 'doctor-scope-hold-0001' },
   });
   assert.equal(hold.status, 201, JSON.stringify(hold.body));

@@ -247,3 +247,18 @@ test('a code-scoped booking read is never cached', async () => {
   }
   await server.close();
 });
+
+test('every seeded demo booking can be opened through the patient manage flow', async () => {
+  const { db } = freshDb();
+  const server = await startServer(db);
+  const rows = db.prepare('SELECT code, contact_phone FROM bookings').all();
+  assert.ok(rows.length >= 7, `only ${rows.length} seeded bookings`);
+  for (const row of rows) {
+    assert.ok(row.contact_phone, `seeded booking ${row.code} has no contact phone`);
+    const response = await server.req('POST', '/api/manage/session', {
+      body: { code: row.code, phone: row.contact_phone, otp: '1234' },
+    });
+    assert.equal(response.status, 200, `${row.code}: ${response.status} ${response.text}`);
+  }
+  await server.close();
+});

@@ -69,10 +69,11 @@ function seed(db, { staffPassword } = {}) {
     patient: db.prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)'),
     booking: db.prepare(`INSERT INTO bookings
       (code, patient_id, service_id, doctor_id, starts_at, ends_at, duration_minutes, status,
-       price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at, cancelled_at, cancelled_by)
+       price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at, cancelled_at, cancelled_by,
+       contact_name, contact_phone, refund_anchor_at, refund_deadline_at)
       VALUES (@code, @patient_id, @service_id, @doctor_id, @starts_at, @ends_at, @duration_minutes,
        @status, @price_piasters, @deposit_piasters, @hold_expires_at, @created_at, @updated_at, @cancelled_at,
-       @cancelled_by)`),
+       @cancelled_by, @contact_name, @contact_phone, @refund_anchor_at, @refund_deadline_at)`),
     cell: db.prepare('INSERT INTO booking_slots (booking_id, doctor_id, cell_start, state) VALUES (?, ?, ?, ?)'),
     payment: db.prepare(`INSERT INTO payments
       (booking_id, provider, method, amount_piasters, status, provider_ref, idempotency_key, created_at,
@@ -195,6 +196,7 @@ function seed(db, { staffPassword } = {}) {
         spec.hold_minutes != null ? now + spec.hold_minutes * 60 * 1000 : null;
 
       const code = bookingCode();
+      const patient = data.demo_patients[spec.patient];
       const bookingId = insert.booking.run({
         code,
         patient_id: patientIds[spec.patient],
@@ -211,6 +213,14 @@ function seed(db, { staffPassword } = {}) {
         updated_at: now,
         cancelled_at: spec.status === 'CANCELLED' ? now - 600 * 1000 : null,
         cancelled_by: spec.status === 'CANCELLED' ? 'patient' : null,
+        // The contact lives on the booking, and every patient-facing read needs the phone
+        // on the booking to open it. The seed used to leave these NULL, so none of the
+        // seven demo bookings could be opened through the manage flow at all: every one
+        // answered 404. They are copied from the demo patient the booking belongs to.
+        contact_name: patient.full_name,
+        contact_phone: patient.phone,
+        refund_anchor_at: startsAt,
+        refund_deadline_at: startsAt - 24 * 60 * 60 * 1000,
       }).lastInsertRowid;
 
       const active = ['HELD', 'PENDING_DEPOSIT', 'CONFIRMED', 'ARRIVED', 'IN_CHAIR', 'DONE'].includes(spec.status);

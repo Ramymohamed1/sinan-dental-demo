@@ -178,6 +178,7 @@ module.exports = {
   sign,
   callback,
   openDate,
+  demoPassword: process.env.DEMO_STAFF_PASSWORD,
   nextFriday,
   config,
   time,
