@@ -1,5 +1,5 @@
 'use strict';
-const { AppError } = require('../http/errors');
+const { AppError, validation } = require('../http/errors');
 
 /** Total already refunded for a payment. */
 function refundedTotal(db, paymentId) {
@@ -11,6 +11,13 @@ function refundedTotal(db, paymentId) {
  * kind is 'automatic' (the cancellation rule did it) or 'manual' (a person did).
  */
 function createRefund(db, { payment, bookingId, amountPiasters, kind, reason, actor, staffId = null, idempotencyKey, now = Date.now() }) {
+  // The amount is the one number a person can type into this path, so it is checked here
+  // rather than in each route. A negative or non-numeric amount used to reach the
+  // `CHECK (amount_piasters > 0)` constraint and come back as an opaque 500; a caller has
+  // to be told which field is wrong. `null` still means "the rest of the deposit".
+  if (amountPiasters != null && (!Number.isInteger(amountPiasters) || amountPiasters <= 0)) {
+    throw validation({ amount: 'المبلغ لازم يكون رقم موجب بالجنيه.' });
+  }
   const existing = db.prepare('SELECT * FROM refunds WHERE idempotency_key = ?').get(idempotencyKey);
   if (existing) return { refund: existing, created: false };
 

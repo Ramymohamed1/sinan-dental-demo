@@ -79,3 +79,45 @@ test('the patient manage cookie honours COOKIE_SECURE', async () => {
   assert.match(manage, /HttpOnly/i, manage);
   await server.close();
 });
+
+test('a negative or non-numeric refund amount is a 422, not a 500', async () => {
+  const { db } = freshDb();
+  const server = await startServer(db);
+  const date = openDate(db);
+  const created = await server.req('POST', '/api/bookings', {
+    body: { service: 'consultation', date, time: '10:00', phone: PHONE },
+    headers: { 'idempotency-key': 'refund-amount-0001' },
+  });
+  const code = created.body.code;
+  await server.req('PATCH', `/api/bookings/${code}/details`, {
+    body: { fullName: 'مريم فؤاد', phone: PHONE }, headers: { 'x-booking-phone': PHONE },
+  });
+  const deposit = await server.req('POST', `/api/bookings/${code}/deposit`, {
+    body: { method: 'instapay' },
+    headers: { 'x-booking-phone': PHONE, 'idempotency-key': 'refund-amount-pay-0001' },
+  });
+  assert.equal(deposit.status, 201, JSON.stringify(deposit.body));
+  const { callback } = require('./helpers');
+  const paid = callback(deposit.body.payment);
+  await server.req('POST', '/api/payments/instapay/callback', { body: paid.body, headers: paid.headers });
+
+  const admin = await login(server, 'admin@sinan.demo');
+  for (const amount of ['-50', 'abc', '0', '-0.01']) {
+    const response = await server.req('POST', `/api/staff/bookings/${code}/refund`, {
+      body: { reason: 'test', amount }, cookie: admin.cookie, headers: { 'x-csrf-token': admin.csrf },
+    });
+    assert.equal(response.status, 422, `amount ${amount} gave ${response.status}: ${response.text}`);
+    assert.equal(response.body.code, 'VALIDATION');
+  }
+  // Nothing was written for this booking (the seed ships one refund of its own).
+  const bookingId = db.prepare('SELECT id FROM bookings WHERE code = ?').get(code).id;
+  assert.equal(db.prepare('SELECT count(*) AS c FROM refunds WHERE booking_id = ?').get(bookingId).c, 0);
+  // The honest request still works.
+  const good = await server.req('POST', `/api/staff/bookings/${code}/refund`, {
+    body: { reason: 'test', amount: '100' }, cookie: admin.cookie, headers: { 'x-csrf-token': admin.csrf },
+  });
+  assert.equal(good.status, 200, good.text);
+  // 100 EGP was asked for; the deposit is smaller, so the refund is capped at it.
+  assert.equal(good.body.refund.amountPiasters, deposit.body.payment.amountPiasters);
+  await server.close();
+});
