@@ -1,349 +1,502 @@
-# سنان · dental clinic booking and deposit demo
+# سنان: محرك حجز وعربون لعيادة أسنان (نسخة عرض)
 
-A working booking engine, deposit flow and staff side for the Sinan dental clinic demo
-(المنصورة, one clinic, nine doctors, twelve treatments). The public front end is a
-separate artefact; this repository is the API and the staff/patient screens behind it.
+نظام حجز مواعيد وعربون أونلاين لعيادة أسنان واحدة، مع موقع تعريفي عربي وصفحات لفريق العيادة، يعمل من مستودع واحد على جهاز واحد.
 
-Everything is demo data. No real money moves, no payment provider is contacted, no real
-patient exists, and the clinic name, doctors, prices and reviews are fictional.
+> ### تنبيه: هذا عرض تجريبي بالكامل
+>
+> - العيادة نفسها (الاسم «سنان»، والعنوان، والتليفون `050 000 0000`) **بيانات عرض**.
+> - الأطباء التسعة وأسماؤهم وتخصصاتهم وسنوات خبرتهم، والتقييمات، وآراء المرضى، والأرقام المنشورة (4.8 من 5، 312 تقييمًا، 6,400 مريض) **كلها ملفقة**.
+> - الأسعار وكل بنود قائمة الخدمات **أسعار عينة**، ولا تُعرض على عيادة حقيقية كأنها أسعارها.
+> - صور الموقع **صور ستوك من Pexels** لأشخاص حقيقيين ليسوا أطباء هذه العيادة، وسجل الترخيص صورة بصورة في [`public/docs/assets-licenses/index.md`](public/docs/assets-licenses/index.md).
+> - مزودو الدفع الثلاثة (إنستاباي، فودافون كاش، الكارت) **تنفيذات تجريبية محلية**: لا تتصل بأي شبكة، ولا تحمل أي بيانات اعتماد، و**لا تتحرك فلوس حقيقية**. صفحة الدفع نفسها هي صفحة على هذا السيرفر تحاكي المزود، وهي **بيئة اختبار (sandbox)** وليست مزودًا حقيقيًا.
+> - المرضى والحجوزات الموجودة في بيانات العرض وهميون، وكود التحقق الثابت `1234` ليس OTP حقيقيًا.
 
-## Stack, and why
+## ما هو المنتج، ولمن
 
-**SQLite is demo-only.** It is the right choice for a demo that has to run on a laptop with
-no setup, and it is not the right choice for a clinic with several receptionists, several
-devices and a backup policy. The Postgres path is short because nothing depends on SQLite
-beyond the driver: replace `better-sqlite3` with `pg`, translate the schema (it uses no
-SQLite-only constructs except the partial unique index, which Postgres spells as a partial
-unique index too), set `DB_FILE`/`DATABASE_URL`, and move the `BEGIN IMMEDIATE` transaction to
-`SELECT ... FOR UPDATE` on the doctor row or a Postgres exclusion constraint with
-`btree_gist`. Everything above the database - the domain, the deposit state machine, the
-provider interface - is unchanged.
+المنتج هو **محرك الحجز والإيداع** لعيادة أسنان واحدة (فرع واحد، عنوان واحد، تليفون واحد، جدول مواعيد واحد)، ومعه واجهتان:
 
-**Node.js + Express + SQLite (better-sqlite3).**
+**جانب المريض.** يفتح الموقع، يختار الخدمة واليوم والساعة، يرى السعر والعربون قبل أي دفع، يحجز الميعاد مؤقتًا ثم يكتب اسمه ورقمه، ويدفع العربون أونلاين. بعدها يتابع حجزه من صفحة واحدة بكود الحجز ورقم الموبايل وكود التحقق: يعرف حالة الإيداع، ويعدّل الميعاد أو يلغي الحجز. لا يوجد حساب للمريض ولا كلمة سر.
 
-- Rami works in Node, so the code is his to own and change.
-- SQLite means `git clone && npm install && npm run reset && npm start` and it runs, with
-  no database server to install on a laptop or in a demo room.
-- better-sqlite3 is synchronous, which makes every booking transaction explicit and
-  short, and it still gives real database constraints (unique indexes, triggers,
-  foreign keys, WAL) rather than application-side checks.
+**جانب فريق العيادة.** الاستقبال والمدير والطبيب يدخلون بكلمة سر إلى أجندة اليوم: كل حجز بشرائح حالة (حجز، وصول، في الكرسي، خلص) وشريحة لحالة الإيداع تقول ما حدث للفلوس. من صفحة الحجز يمكن تأكيد الدفع مع المزود، أو تسجيل دفع يدوي بإيصال وسبب، أو استرجاع، أو إلغاء من العيادة، أو تسجيل عدم حضور. ومن ملف المريض تُسجَّل خريطة الأسنان بترقيم FDI.
 
-**JSON API + thin server-rendered staff and patient pages.** The API is the product: the
-public front end consumes it and the deposit step is wired into it. The staff agenda,
-patient file and the patient confirmation/manage screens are rendered server-side as
-plain semantic HTML so they work without a build step and can be restyled later without
-touching the domain code. Nothing in those pages decides money, state or permission -
-they render what the API returns.
+المنتج موجّه لعيادة أسنان صغيرة أو متوسطة في مصر تريد استقبال حجوزات مؤكدة بعربون بدل مكالمات وميعادات شفهية، ولفريق من 2 إلى 10 أفراد على أجهزة متعددة.
 
-## Quick start
+## أهم المزايا
 
-```bash
-npm install
-cp .env.example .env          # optional: defaults work for a local demo
-npm run reset                 # migrate + seed the demo clinic
-npm start                     # http://localhost:3000
+**الإتاحة والحجز**
+
+- شبكة مواعيد بخطوة 30 دقيقة، محسوبة من ساعات العيادة وقاعدة الجمعة القصيرة (16:00–21:00) وآخر ميعاد 20:30.
+- الحجز متاح لأفق 14 يومًا ولحد أدنى 60 دقيقة قبل الميعاد، والمواعيد الماضية تُغلق تلقائيًا.
+- الموعد خارج شبكة العيادة يُرفض صراحةً (`NO_AVAILABILITY`) بدل قبوله بصمت، ومع الرفض تصل ثلاثة بدائل.
+- منع الحجز المزدوج مضمون على مستوى قاعدة البيانات: صف لكل خلية 30 دقيقة وفهرس فريد جزئي على `(doctor_id, cell_start)`.
+- الحجز المؤقت (hold) يبدأ لحظة اختيار الميعاد لا عند الوصول للدفع، ويُمدّ مرة واحدة عند بدء الدفع حتى لا ينتهي أثناءه.
+
+**الإيداع**
+
+- مبلغ الإيداع نسبة من سعر الخدمة أو مبلغ ثابت، بأرضية وسقف عند سعر الخدمة، وتجاوز لكل خدمة، ويُحسب دائمًا على السيرفر.
+- ثلاثة مزودي دفع تجريبيين خلف واجهة مزود واحدة، ومسار webhook موقّع بـ HMAC هو الطريق الوحيد لتأكيد الحجز.
+- صفحة المريض تعرض تسع حالات للإيداع، لكل حالة أيقونة وجملة واحدة، لا لون وحده: مستني الدفع، الدفع بيتأكد، ما تمش، متأكد، منتهي، دفع بعد انتهاء الميعاد، ملغي، الإيداع محتجز، الإيداع اترد.
+
+**فريق العيادة**
+
+- أجندة يوم بشرائح حالة وملخص يجمع أعداد الصفوف، ولا تعرض الحجوزات المؤقتة التي لم يكمل صاحبها بياناته.
+- تأكيد الدفع مع المزود، وتسجيل دفع يدوي (إيصال + سبب) للمدير والاستقبال فقط، واسترجاع يدوي في أي وقت.
+- ملف مريض واحد يجمع الحجوزات والمدفوعات والاستمارة وخريطة الأسنان بترقيم FDI.
+- أدوار ثلاثة (`admin`, `reception`, `doctor`)؛ الطبيب يرى أجندته وحجوزاته فقط ولا يسجّل أموالًا.
+
+**المنتج عمومًا**
+
+- عربي من اليمين للشمال، وقاعدة أرقام لاتينية مطبَّقة على الـ API وصفحات المريض والموقع، وكل رقم في عنصر معزول حتى لا ينفصل داخل جملة عربية. شاشتان في لوحة الموظف ما زالتا خارج القاعدة (انظر «حدود معروفة»).
+- كل الأموال أعداد صحيحة بالقروش (1 جنيه = 100 قرش)، وكل الأوقات مخزّنة UTC ومعروضة بتوقيت العيادة.
+- سجل أحداث لكل حجز، وسجل تدقيق لكل عملية يقوم بها موظف.
+- 39 اختبارًا آليًا على `node:test`، وفحص أسرار يفشل البناء عند وجود ما يشبه بيان اعتماد.
+
+## صور من النسخة الشغالة
+
+الصور التالية مأخوذة من تشغيل حقيقي بعد `npm run reset` (بيانات العرض الافتراضية)، وليست رسومات.
+
+**الموقع التعريفي (`public/index.html`)**: الصفحة الرئيسية، عربية بالكامل وأرقام لاتينية:
+
+![الصفحة الرئيسية للموقع](docs/screenshots/site-home.png)
+
+**صفحة الحجز (`public/booking.html`)**: الأيام والمواعيد تُقرأ من `/api/availability` على نفس الأصل، والمواعيد المحجوزة تظهر مشطوبة:
+
+![صفحة الحجز بالموقع](docs/screenshots/site-booking.png)
+
+**صفحة حجز المريض (`/b/:code`)**: حالة الإيداع، والموعد، والمبلغ، وآخر ميعاد للاسترجاع الكامل، وتعديل الميعاد:
+
+![صفحة حجز المريض](docs/screenshots/patient-booking.png)
+
+**أجندة الفريق (`/staff/agenda`)**: شرائح الحالة وشريحة الإيداع وسطر يقول ما حدث للمبلغ:
+
+![أجندة فريق العيادة](docs/screenshots/staff-agenda.png)
+
+**ملف المريض (`/staff/patients/:id`)**: خريطة الأسنان FDI والمدفوعات والحجوزات:
+
+![ملف المريض وخريطة الأسنان](docs/screenshots/staff-patient.png)
+
+## التقنيات
+
+| الطبقة | المستخدم | لماذا |
+| --- | --- | --- |
+| التشغيل | Node.js 20 أو أحدث (CI على 22) | لا خطوة بناء للتطبيق: `npm ci && npm start` |
+| الخادم | Express 4 | مسارات صريحة ووسطاء صغار، بلا إطار يخفي التدفق |
+| قاعدة البيانات | SQLite عبر `better-sqlite3` 13، ووضع WAL | ملف واحد على اللابتوب، وقيود حقيقية (فهارس فريدة، مفاتيح أجنبية، معاملات) |
+| الواجهة | HTML من السيرفر + JavaScript عادي في المتصفح | لا إطار ولا حزمة بناء للعميل، والصفحات تعمل بدون خطوة تجميع |
+| موقع العيادة | مولّد Python 3 (`site/build.py`) يكتب `public/` | 20 صفحة ثابتة من مصدر واحد، والصور محلية |
+| الاختبارات | `node:test` المدمج | بلا تبعيات إضافية، وكل ملف اختبار على قاعدة معزولة |
+| التكامل المستمر | GitHub Actions | `npm ci` ثم فحص الأسرار ثم الاختبارات |
+
+قاعدة البيانات اختيرت للعرض: تعمل على جهاز واحد بلا خادم قاعدة بيانات. ليست الخيار الصحيح لعيادة بعدة أجهزة واستقبال متزامن؛ والانتقال إلى PostgreSQL محدود النطاق لأن لا شيء فوق السائق يعتمد على SQLite، والتفاصيل في قسم النشر.
+
+## نظرة على المعمارية
+
+```text
+browser
+  |-- public/  static site, generated from site/
+  `-- src/views  server-rendered pages
+          |  HTTP + JSON
+          v
+      src/app.js  (Express: logger, parsers, static, routes, error envelope)
+          |
+     +----+---------------------+---------------------+
+     v                          v                     v
+  src/routes                src/http                src/auth
+  public, bookings,         errors, validate,       passwords, sessions,
+  manage, payments,         idempotency,            middleware
+  staff-auth, staff         ratelimit, logger       (CSRF, roles)
+     |
+     v
+  src/domain   all business rules; no rule lives in a template
+  catalog, availability, booking, deposit, deposit-state, refund,
+  manage, agenda, patient-file, tooth-chart, money, time
+     |
+     +--> src/payments   one provider interface + three sandbox providers
+     v
+  src/db   better-sqlite3, four migrations, settings table
 ```
 
-`npm run reset` prints the demo staff credentials once (unless `DEMO_STAFF_PASSWORD` is
-set). The public demo pages:
+**قرارات تحكم التصميم**
 
-| Page | What it shows |
-| --- | --- |
-| `/demo` | links to everything below |
-| `/staff/login` | staff sign-in |
-| `/staff/agenda?date=YYYY-MM-DD` | day agenda with booking and deposit chips |
-| `/staff/bookings/:code` | one booking, deposit verification, intake |
-| `/staff/patients/:id` | patient file, payments, tooth chart |
-| `/b/:code` | patient confirmation and manage screen (code + phone) |
+1. **الخلية هي وحدة الحجز.** كل حجز يحتل صفًا في `booking_slots` لكل خلية 30 دقيقة: خدمة 30 أو 60 دقيقة تملأ خلاياها بالضبط، وخدمة 45 دقيقة تحتل خليتين وتهدر 15 دقيقة من الثانية، وخدمة 90 دقيقة تحتل ثلاثًا. وفهرس فريد جزئي على `(doctor_id, cell_start)` للحالات النشطة يجعل التداخل مستحيلًا في قاعدة البيانات، لا في الكود.
+2. **الإتاحة ليست «تحقق ثم أدرج».** الإدراج يحدث داخل معاملة `BEGIN IMMEDIATE`، والخاسر يستلم `SLOT_TAKEN` (409) مع ثلاثة بدائل. الحجوزات المؤقتة المنتهية تُحرَّر داخل نفس المعاملة قبل الإدراج، فالحجز الميت لا يعطّل مريضًا حيًا حتى قبل أن يعمل المنظّف الدوري.
+3. **المريض المبدئي.** عند الحجز المؤقت يُنشأ صف مريض مؤقت برقم يبدأ بـ `pending:`، وتُكتب بيانات التواصل على الحجز نفسه. دفتر المرضى لا يُلمس إلا بعد تأكيد الإيداع، فزائر غير مؤكد لا يستطيع الالتصاق بملف مريض قديم ولا اكتشاف وجوده بكتابة رقمه.
+4. **الإيداع مسار واحد.** نية دفع عند المزود ← webhook موقّع ← `PAID` ← `CONFIRMED`. إعادة توجيه المتصفح لا تؤكد شيئًا. الـ webhook يتحقق من التوقيع والطابع الزمني والمبلغ والعملة والحجز، والتحديث محروس على الحالة الحالية فتصل النسخة المكررة بلا أثر.
+5. **التزامن ظاهرة لا خطأ.** كل كتابة تفتح معاملة `.immediate()` مع إعادة محاولة محدودة، وصراع القفل الذي ينجو من المحاولات يُجاب بـ `CONFLICT` (409, `retryable: true`) لا بـ 500.
+6. **المال والأوقات في مكان واحد.** القروش أعداد صحيحة في كل الطبقات، والأوقات UTC بالميلي ثانية وتُعرض بتوقيت `CLINIC_TIMEZONE`. سياسة الاسترجاع ونصوصها في جدول الإعدادات، لا مكتوبة داخل قالب.
 
-| `/` and `/booking.html` | the clinic site itself, served from `public/` |
+## هيكل المشروع
 
-### The site in `public/`
-
-`public/` is the clinic's public site: the marketing pages plus the booking page that
-talks to this API on the same origin. It is **generated output**. The source is `site/`
-(the generator, its data, the stylesheet, the two scripts that call the API, and the
-images with their licence index) and the source is what you edit:
-
-```bash
-npm run site:build            # python3 site/build.py public
+```text
+.
+├── src/
+│   ├── app.js
+│   ├── server.js
+│   ├── config.js
+│   ├── audit.js
+│   ├── auth/
+│   ├── db/
+│   │   └── migrations/
+│   ├── domain/
+│   ├── http/
+│   ├── jobs/
+│   ├── payments/
+│   │   └── providers/
+│   ├── routes/
+│   └── views/
+├── site/
+├── public/
+├── scripts/
+├── test/
+├── docs/
+│   └── screenshots/
+├── .env.example
+└── .github/workflows/ci.yml
 ```
 
-Never edit `public/` by hand and never commit the site as a zip. If the API contract
-changes, the only front-end file that knows field names is `public/assets/api.js`, whose
-source is `site/api.js`.
-
-## Conventions
-
-- **Money** is integer piasters everywhere (1 EGP = 100 piasters). No floats, ever. Every
-  amount is computed on the server; the client never sends a price.
-- **Time** is stored as UTC epoch milliseconds and rendered in `CLINIC_TIMEZONE`
-  (`Africa/Cairo`) by the API and the pages. Weeks follow the Egyptian clinic week:
-  Saturday to Thursday, with Friday on its own shorter rule (16:00 to 21:00).
-- **Phone numbers** are normalised before storage: Arabic-Indic digits are converted,
-  `+20`/`0020`/leading `0` are unified, and the stored value is the 10-digit local form
-  (`01XXXXXXXXX`). The same normaliser runs on input and on lookup.
-- **Booking code** is the patient-facing identifier (`SN-XXXXXX`); the numeric id is
-  internal.
-
-## States
-
-Bookings:
-
-| State | Meaning |
+| المسار | ما فيه |
 | --- | --- |
-| `HELD` | slot held while the patient finishes details. Does not appear in the staff queue. |
-| `PENDING_DEPOSIT` | payment started; hold extended once so it cannot expire mid-payment. |
-| `CONFIRMED` | deposit paid and verified by webhook. |
-| `ARRIVED` | patient at the clinic. |
-| `IN_CHAIR` | in treatment. |
-| `DONE` | visit complete. |
-| `EXPIRED` | hold ran out unpaid; the slot is free again. Patient data is kept. |
-| `CANCELLED` | cancelled by patient or staff, with a refund decision recorded. |
+| `src/app.js` | تجميع Express: الوسطاء، الملفات الثابتة، المسارات، مغلف الأخطاء |
+| `src/server.js` | التشغيل: فتح القاعدة، الترحيل، البذر، المهام الدورية، الإغلاق الآمن |
+| `src/config.js` | الإعدادات من متغيرات البيئة، وقيم افتراضية آمنة |
+| `src/audit.js` | كتابة سجل التدقيق |
+| `src/auth/` | scrypt، الجلسات، الوسائط (CSRF والأدوار) |
+| `src/db/` | الاتصال والترحيلات والبذر والإعدادات، و`migrations/` فيه أربعة ملفات |
+| `src/domain/` | منطق العمل كله: الكتالوج، الإتاحة، الحجز، الإيداع، الاسترجاع، الإدارة، الأجندة، ملف المريض، خريطة الأسنان، المال، الوقت |
+| `src/http/` | مغلف الأخطاء، التحقق، Idempotency، حدود المعدل، سجل الطلبات |
+| `src/jobs/release.js` | تحرير الحجوزات المنتهية ومطابقة المدفوعات العالقة |
+| `src/payments/` | واجهة المزود، `sandbox.js` المشترك، وثلاثة مزودين في `providers/` |
+| `src/routes/` | public، bookings، manage، payments، staff-auth، staff |
+| `src/views/` | HTML من السيرفر: layout، login، patient، staff |
+| `site/` | مصدر موقع العيادة: `build.py`، `data.py`، `pages2.py`، CSS، الصور، سجل التراخيص |
+| `public/` | ناتج بناء الموقع (لا يُعدّل يدويًا) |
+| `scripts/` | `dev-reset.js`، `demo-state.js`، `secret-scan.sh` |
+| `test/` | 39 اختبارًا في 7 ملفات، و`helpers.js` |
+| `docs/` | `api.md`، `openapi.yaml`، `demo-walkthrough.md`، و`screenshots/` |
+| `.github/workflows/ci.yml` | فحص الأسرار ثم الاختبارات |
 
-Payments (deposits):
+`public/` ناتج مُولَّد: مصدره `site/`، وأمر البناء يعيد كتابته بالكامل. الملف الوحيد في الواجهة الذي يعرف أسماء حقول الـ API هو `site/api.js` (ونسخته المبنية `public/assets/api.js`).
 
-| State | Meaning |
+## التشغيل السريع
+
+### المتطلبات
+
+- Node.js 20 أو أحدث (المشروع يعلن `>=20`، والتكامل المستمر يشغّل 22).
+- npm (يوجد `package-lock.json`، فـ `npm ci` يعمل).
+- Python 3، لبناء موقع العيادة فقط (`site/build.py`)، ولا يحتاج أي حزمة خارج المكتبة القياسية.
+- لا يلزم خادم قاعدة بيانات: SQLite ملف.
+
+### التثبيت
+
+```bash
+npm ci
+```
+
+### متغيرات البيئة
+
+التطبيق يقرأ متغيرات البيئة من عملية التشغيل، و**لا يحمّل ملف `.env` من تلقاء نفسه** (لا تبعية `dotenv` في المشروع). ملف `.env.example` هو المرجع: قائمة الأسماء وقيمها الافتراضية. الأسماء فقط:
+
+```text
+NODE_ENV  PORT  PUBLIC_BASE_URL  DB_FILE  CLINIC_TIMEZONE
+SLOT_STEP_MINUTES  BOOKING_HORIZON_DAYS  BOOKING_MIN_LEAD_MINUTES
+DEPOSIT_MODE  DEPOSIT_PERCENT  DEPOSIT_FIXED_PIASTERS  DEPOSIT_MIN_PIASTERS  DEPOSIT_HOLD_MINUTES
+CANCELLATION_WINDOW_HOURS  RESCHEDULE_MIN_LEAD_MINUTES
+PAYMENT_PROVIDERS  PAYMENT_WEBHOOK_SECRET
+SESSION_TTL_HOURS  COOKIE_SECURE  SEED_DEMO  DEMO_STAFF_PASSWORD
+RELEASE_SWEEP_SECONDS  MAX_ACTIVE_HOLDS_PER_PHONE  MAX_ACTIVE_HOLDS_PER_IP
+WEBHOOK_TOLERANCE_SECONDS  RECONCILE_AFTER_MINUTES  RECONCILE_SWEEP_SECONDS
+```
+
+القيم الافتراضية كلها صالحة للتشغيل المحلي، و`PAYMENT_WEBHOOK_SECRET` وحده إلزامي في الإنتاج (التطبيق يرفض الإقلاع بدونه). إن أردت تشغيلًا يقرأ ملفًا:
+
+```bash
+node --env-file=.env src/server.js
+```
+
+### قاعدة البيانات والترحيلات
+
+```bash
+npm run migrate     # ينشئ DB_FILE (افتراضيًا data/clinic.db) ويطبّق الترحيلات الأربعة
+```
+
+الترحيلات مرقّمة في `src/db/migrations/` وتُطبَّق بالترتيب مقابل `PRAGMA user_version`، كل واحد في معاملته. الخادم يطبّقها أيضًا عند الإقلاع، فلا حاجة لخطوة يدوية بعد التحديث.
+
+### بيانات العرض
+
+```bash
+npm run seed        # يبذر العيادة التجريبية: 9 أطباء، 12 علاجًا، 4 خدمات، 7 حجوزات
+```
+
+`npm run reset` يحذف ملف القاعدة ويعيد الترحيل والبذر من الصفر، وهو الطريق الأسرع لبيانات نظيفة:
+
+```bash
+npm run reset
+```
+
+كلمة سر حسابات الفريق: إن لم تضبط `DEMO_STAFF_PASSWORD` يولد البذر كلمة سر عشوائية ويطبعها مرة واحدة، ويخزّن هاشها فقط. اضبط المتغير إن أردت كلمة ثابتة للتجربة.
+
+### بناء الموقع
+
+```bash
+npm run site:build  # يكافئ: python3 site/build.py public
+```
+
+`public/` مُلتزَم في المستودع، وهو مطابق بايت ببايت لناتج هذا الأمر. عدّل `site/` ثم أعد البناء، ولا تعدّل `public/` بيدك.
+
+### التشغيل
+
+```bash
+npm start           # http://localhost:3000
+npm run dev         # نفس الأمر مع --watch
+```
+
+### أين تذهب بعد التشغيل
+
+| المسار | ما يعرضه |
 | --- | --- |
-| `INITIATED` | provider reference created, nothing paid. |
-| `PROCESSING` | provider reports the payment is in flight. No retry allowed. |
-| `PAID` | verified webhook. This is the only path to `CONFIRMED`. |
-| `FAILED` | provider declined. No money was taken. |
-| `REFUND_PENDING` | refund requested, not yet settled. |
-| `REFUNDED` | refund settled. |
+| `/` و`/booking.html` | موقع العيادة وصفحة الحجز المتصلة بالـ API |
+| `/b/:code` | صفحة حجز المريض (كود الحجز + الموبايل + كود التحقق `1234`) |
+| `/demo/pay/:providerRef` | صفحة المزود التجريبي: زر تأكيد وزر فشل |
+| `/staff/login` | دخول الفريق (`admin@sinan.demo`, `reception@sinan.demo`, `omar@sinan.demo`) |
+| `/staff/agenda?date=YYYY-MM-DD` | أجندة اليوم |
+| `/staff/bookings/:code` | حجز واحد: الإيداع، الاسترجاع، حالة الزيارة، الاستمارة |
+| `/staff/patients/:id` | ملف المريض وخريطة الأسنان |
+| `/health` | فحص حياة يعيد اسم العيادة والمنطقة الزمنية |
 
-Every transition is written to `booking_events` and, for staff actions, to `audit_log`.
+`docs/demo-walkthrough.md` يمشي المسار كاملًا بأوامر `curl` في خمس دقائق.
 
-## Deposit and refund rules
+## رحلة المريض
 
-- There is one clinic, one address, one phone and one set of working hours. There is no
-  branch selection anywhere in the model, the API or the booking flow.
-- The deposit is step 4 of 4 in the booking flow, and the amount is shown from step 2.
-- A slot is held from the moment the patient picks it (`HELD`), not when they reach the
-  deposit step. The hold is extended once when payment starts.
-- Deposit amount: percentage of the service price or a fixed sum, with a floor and a cap
-  at the service price. Service-level overrides exist. All of it lives in settings, not
-  in the code.
-- Cancelling more than `CANCELLATION_WINDOW_HOURS` (24) before the appointment refunds
-  the deposit in full, automatically.
-- Cancelling inside the window, and a no-show, forfeit the deposit.
-- Staff can refund at any time regardless of the window; the refund row records whether
-  it was `automatic` or `manual`, who did it and why.
-- A clinic-side cancellation always refunds in full.
-- The policy text is stored in settings and rendered from there, never typed into a view.
+الحجز أربع خطوات، والعربون هو الخطوة الرابعة، ومبلغه يظهر من الخطوة الثانية، وبعد التأكيد تأتي خطوات المتابعة.
 
-### The refund anchor (deliberate rule)
+1. **اختيار الخدمة واليوم.** الموقع يقرأ `GET /api/catalog` (الخدمات وأسعارها وعربونها)، ثم `GET /api/availability/days` لشريط الأيام، ثم `GET /api/availability` لمواعيد اليوم المختار. كل موعد يحمل حالة واحدة: `available` أو `booked` أو `closed`.
+2. **الحجز المؤقت.** `POST /api/bookings` بترويسة `Idempotency-Key` وجسم `{ service, date, time }` يعيد `201` وحجزًا بحالة `HELD` وكودًا بالشكل `SN-XXXXXXXX`. الخلية تُحجز الآن، ومدة الانتظار 30 دقيقة افتراضيًا. بيانات المريض لم تُكتب بعد، ودفتر المرضى لم يُلمس.
+3. **البيانات والاستمارة.** `PATCH /api/bookings/:code/details` يكتب `fullName` و`phone` و`notes` والاستمارة الاختيارية (الشكوى، أمراض مزمنة، حساسية، أدوية، تدخين، حمل) على الحجز نفسه. الرقم يُطبَّع قبل التخزين: أرقام عربية تُحوَّل، و`+20` و`0020` والصفر البادئ تُوحَّد، والمخزَّن هو الصيغة المحلية `01XXXXXXXXX`.
+4. **الإيداع.** `POST /api/bookings/:code/deposit` بـ `{ method }` ينشئ نية دفع بحالة `INITIATED`، ويعيد `payUrl` لصفحة المزود التجريبي، ويحوّل الحجز إلى `PENDING_DEPOSIT` ويمدّ الحجز المؤقت مرة واحدة.
+5. **التأكيد.** زر «أكد الدفع» في صفحة المزود يرسل النتيجة إلى الخادم، والخادم يوقّعها بـ HMAC ويمرّرها عبر نفس مسار التحقق `POST /api/payments/:provider/callback`. التحقق يمرّ على التوقيع والطابع الزمني والمبلغ والعملة، ثم يتحول الدفع إلى `PAID` والحجز إلى `CONFIRMED`، وعندها فقط تُدمج بيانات التواصل في دفتر المرضى.
+6. **المتابعة.** يفتح المريض `/b/:code`، يكتب رقم الموبايل وكود التحقق (`1234` في النسخة التجريبية)، فيحصل على جلسة إدارة صالحة ساعتين في كوكي، ويقرأ حالته من `GET /api/manage/booking`.
+7. **التعديل.** `POST /api/manage/booking/reschedule` متاح للمريض حتى 120 دقيقة قبل الميعاد (وللفريق في أي وقت). الخلايا الجديدة تُحجز والقديمة تُحرَّر في معاملة واحدة، والإيداع ينتقل مع الحجز.
+8. **الإلغاء.** `POST /api/manage/booking/cancel` يطبّق قاعدة الاسترجاع أدناه.
 
-The cancellation window is measured from the **first appointment the patient booked**,
-not from the current one. Rescheduling moves the booking but keeps the anchor, so moving
-an appointment into next month cannot turn a late cancellation into a full refund. This
-is a policy decision, not an implementation detail, and it lives in
-`bookings.refund_anchor_at`.
+### الدفع بعد انتهاء مدة الحجز
 
-### Rescheduling
+إذا وصل تأكيد الدفع بعد انتهاء الحجز المؤقت، يقرر الكود أمرين: هل الخلية ما زالت فاضية؟
 
-Patients may move their own booking until `RESCHEDULE_MIN_LEAD_MINUTES` (default 120)
-before it starts; staff can move it at any time. The deposit travels with the booking and
-the new cells are taken in the same transaction that releases the old ones. The two-hour
-lead is configurable and is still with the clinic owner for a decision.
+- فاضية: يُستعاد الحجز ويصبح `CONFIRMED`، ويُسجَّل الحدث `payment.paid_after_expiry` مع `slotRecovered: true`.
+- مأخوذة: يُنشأ استرجاع تلقائي كامل بالسبب `paid_after_expiry_slot_taken`، والحجز يبقى `EXPIRED`.
 
-## Hardening round
+## قاعدة الاسترجاع (24 ساعة)
 
-- **Expired holds never block.** The booking transaction releases any expired hold on the
-  cells before inserting, so a dead hold does not need the sweeper to clear the way. Tested
-  with no cleanup job running.
-- **Cells and waste.** The grid step is 30 minutes. A booking claims `ceil(duration / 30)`
-  cells: 30 and 60 minute services fill their cells exactly, a 45 minute service claims two
-  cells and wastes 15 minutes of the second, a 90 minute service claims three and wastes
-  nothing. All cells are written in one transaction, and a reschedule releases the old cells
-  and claims the new ones in the same transaction, so a failed move leaves the original
-  booking intact.
-- **Codes.** Booking codes are `SN-` plus eight symbols from a 32-symbol alphabet generated
-  from CSPRNG bytes: 32^8 = 2^40, about 1.1e12 possibilities. A code alone is never enough;
-  managing a booking also needs the phone on it and the verification code. Session and manage
-  tokens are 32 random bytes.
-- **Provisional patients.** Details are stored on the booking (`contact_name`,
-  `contact_phone`); the patient register is only touched when a deposit is verified, so an
-  unverified visitor can neither attach to nor detect an existing patient by typing a phone
-  number. Abandoned provisional rows are deleted on expiry and cancellation.
-- **Hold caps.** `MAX_ACTIVE_HOLDS_PER_IP` (5) live holds per address and
-  `MAX_ACTIVE_HOLDS_PER_PHONE` (2) per contact number, plus the 20-per-minute creation
-  limiter.
-- **Webhooks.** The HMAC covers intent, outcome, amount, currency and timestamp; the
-  timestamp must be inside `WEBHOOK_TOLERANCE_SECONDS` (300); the compare is constant time;
-  the amount, the currency and the payment's own booking are all checked against the server's
-  record. A callback that arrives before the payment reached PROCESSING is still applied.
-- **Reconciliation.** A payment stuck in PROCESSING past `RECONCILE_AFTER_MINUTES` (10) is
-  re-queried at the provider by a sweep, and staff can press the verify button for one
-  payment.
-- **Money.** Price and deposit are snapshotted on the booking. Percentage deposits round the
-  piaster result with `Math.round`, then up to the next whole pound, then clamp between the
-  floor and the service price.
-- **Refund deadline.** Stored on the booking as start minus the clinic window. A reschedule
-  moves it only while it has not already passed, so moving an appointment cannot manufacture
-  a refund.
+الموعد النهائي للاسترجاع محفوظ على الحجز نفسه في `bookings.refund_deadline_at`، وقيمته وقت الحجز = بداية الموعد − مدة النافذة (24 ساعة افتراضيًا من `CANCELLATION_WINDOW_HOURS` أو من إعدادات العيادة). الإلغاء يقارن اللحظة الحالية بهذا الموعد النهائي المخزَّن.
 
-## Arabic digits and direction
+| الحالة | ما يفعله الكود |
+| --- | --- |
+| المريض يلغي قبل الموعد النهائي (أبعد من 24 ساعة) | استرجاع كامل تلقائي، `refunds.kind = automatic` |
+| المريض يلغي بعد الموعد النهائي (داخل آخر 24 ساعة) | الإيداع يُحتسب، ولا يُنشأ صف استرجاع |
+| العيادة تلغي الحجز (موظف) في أي وقت | استرجاع كامل، `kind = manual` |
+| عدم الحضور (no-show) | الإيداع يُحتسب، حتى لو سجّله موظف |
+| استرجاع يدوي من الموظف | في أي وقت وبلا نافذة، بحد أقصى «المدفوع ناقص المسترجع سابقًا» |
 
-One rule, everywhere: **digits are Latin (0-9), never Arabic-Indic, and every number sits
-in its own element, isolated from the sentence around it.** The API's display strings are
-localised Arabic for the words, and a view converts the digits to Latin before writing
-them (`latin()` in `src/views/layout.js`); the element that holds a number is the last run
-in its container, wrapped in `<bdi>` where a table cell or an RTL paragraph could reorder
-it.
+**تعديل الموعد يعيد ضبط الموعد النهائي بشرط واحد.** عند التعديل يحسب الكود:
 
-Why one rule rather than a rule per screen: Arabic-Indic digits are a different Unicode
-class from Latin digits, and inside an RTL cell the class boundary is where a number gets
-split, so "03:00" written in Arabic-Indic digits can paint with its leading zero detached and
-read as a different time at
-native pixels even though the text is correct. A single convention means a new screen
-cannot invent the bug again, and the patient page - the surface a customer pays on - is the
-one that has been correct since it was built.
+```text
+refundDeadlineAt = now < currentDeadline ? newStart - window : currentDeadline
+```
 
-The rule covers static copy as well as interpolated values. Policy text, banner sentences,
-error messages and the demo walkthrough are copy: a "24 hours" written with Arabic-Indic
-digits in a template is the same defect as a formatted time, and it is the harder one to
-notice because nothing computes it. When you add a number to a sentence, type it in Latin.
+- تعديل **قبل** الموعد النهائي (خارج النافذة) ← الموعد النهائي يُحسب من جديد على الموعد الجديد، لأن المريض ما زال داخل حقه في استرجاع كامل.
+- تعديل **بعد** الموعد النهائي (داخل النافذة) ← الموعد النهائي يبقى كما هو، فتأجيل الموعد لا يشتري استرجاعًا.
 
-## Contention
+والقيمة المخزَّنة هي الحاكمة: لو غيّرت العيادة مدة النافذة في الإعدادات لاحقًا، فالحجوزات القائمة تحتفظ بموعدها النهائي المسجَّل معها.
 
-SQLite reports BUSY when another connection holds the write lock, and the default deferred
-transaction has a second trap: a transaction that reads and then writes can fail with
-`SQLITE_BUSY_SNAPSHOT` if another connection committed in between, and the busy handler
-cannot wait that one out. So every write path in the domain opens its transaction with
-`.immediate()`, which takes the write lock up front and lets `busy_timeout` (5 s) do its
-job, and each booking or payment write is wrapped in a bounded retry for the BUSY codes
-that still surface. A lock conflict that survives the retries is answered as `CONFLICT` 409
-with `retryable: true`, never as a 500: it is contention, not a fault, and the caller can
-act on it. `test/concurrency.test.js` races eight separate connections for one slot ten
-times over, so a regression fails there instead of in front of a patient.
+الاسترجاع نفسه (`createRefund`) لا يتجاوز المدفوع ناقص المسترجع، ومفتاح التكرار يمنع صفين لنفس السبب.
 
-## Double-booking
+## رحلة فريق العيادة
 
-Availability is never "check then insert". A booking occupies one row per 30-minute grid
-cell in `booking_slots`, and a partial unique index on `(doctor_id, cell_start)` for
-active rows makes an overlapping booking impossible at the database level. The insert
-happens inside a `BEGIN IMMEDIATE` transaction, so two concurrent requests cannot both
-win; the loser gets `SLOT_TAKEN` (409) with alternative slots. Stale holds are released
-inside the same transaction before the insert, so an unswept expired hold never blocks a
-new patient.
+1. **الدخول.** `/staff/login` أو `POST /api/staff/login`. كلمة السر تُتحقق بـ scrypt، والجلسة كوكي `sinan_staff` بـ `HttpOnly` و`SameSite=Lax` وصلاحية 12 ساعة، ومعها رمز CSRF يُرسل مع كل طلب يغيّر شيئًا.
+2. **الأجندة.** `/staff/agenda?date=YYYY-MM-DD` (أو `GET /api/staff/agenda`). كل صف يحمل شريحة حالة الحجز وشريحة حالة الإيداع وسطرًا يقول ما حدث للمبلغ: «اتدفع»، «اترد»، «اتحجز»، «مستني الدفع»، «مفيش مبلغ اتخصم». الحجوزات المؤقتة (`HELD`) لا تظهر، والملخص العلوي يجمع أعداد الصفوف ويطابقها.
+3. **صفحة الحجز.** `/staff/bookings/:code` تجمع حالة الحجز، وسجل المدفوعات (الطريقة والمرجع والوقت والحالة)، والاستمارة، وأزرار العمل:
+   - **تحقق من الدفع عند المزود**: يعيد سؤال المزود ويطبّق نفس التحديث المحروس.
+   - **تسجيل دفع يدوي**: للمدير والاستقبال فقط، ويطلب الطريقة ورقم الإيصال والسبب، ويُسجَّل في `audit_log`.
+   - **استرجاع الإيداع**: للمدير والاستقبال، في أي وقت، ويُسجَّل في التدقيق.
+   - **حالة الزيارة**: المسار المسموح: `CONFIRMED` ← `ARRIVED` ← `IN_CHAIR` ← `DONE`، وأي انتقال خارج هذا المسار يُرفض بـ `CONFLICT`.
+   - **إلغاء من العيادة**: استرجاع كامل دائمًا. **تسجيل عدم حضور**: الإيداع يُحتسب.
+4. **ملف المريض.** `/staff/patients/:id` يعرض الحجوزات والمدفوعات والاستمارة وخريطة الأسنان. الخريطة بترقيم FDI (غير معكوس: الربع 1 أعلى يمين المريض) و32 سنًا، وثماني حالات (`sound`, `caries`, `filled`, `crown`, `implant`, `rct`, `missing`, `watch`)، والأسطح `M O D B L` تُرتَّب قبل التخزين.
+5. **الأدوار.** `admin` يرى كل شيء ويقرأ الإعدادات. `reception` يرى كل شيء ويسجّل الأموال. `doctor` يرى أجندته وحجوزاته فقط (الأجندة والحجوزات مقيّدة بـ `doctorId`)، ولا يسجّل دفعًا ولا استرجاعًا، لكنه يسجّل حالة السن. ملف المريض نفسه مفتوح لأي موظف مسجّل، انظر «حدود معروفة».
 
-## API
+## واجهة الـ API
 
-The contract is in `docs/openapi.yaml` (added with the docs batch) and summarised in
-`docs/api.md`. Error responses use one envelope:
+كل الطلبات JSON وكل الردود JSON، عدا صفحات HTML. المرجع الكامل في [`docs/api.md`](docs/api.md)، والعقد نفسه بصيغة OpenAPI 3 في [`docs/openapi.yaml`](docs/openapi.yaml).
+
+| الطريقة والمسار | الوظيفة | الحماية |
+| --- | --- | --- |
+| `GET /api/catalog` | العيادة وساعاتها والخدمات والأطباء والعلاجات | عام |
+| `GET /api/availability` | شبكة مواعيد خدمة في يوم | عام |
+| `GET /api/availability/days` | شريط أيام مع عدد المتاح | عام |
+| `GET /api/policy` | نص السياسة وإعدادات الإيداع | عام |
+| `POST /api/bookings` | حجز مؤقت | `Idempotency-Key` |
+| `GET /api/bookings/:code` | حالة الحجز العلنية | كود الحجز |
+| `PATCH /api/bookings/:code/details` | بيانات التواصل والاستمارة | كود الحجز |
+| `POST /api/bookings/:code/deposit` | بدء الإيداع | `Idempotency-Key` |
+| `GET /api/bookings/:code/deposit` | الحجز مع كائن الإيداع | كود الحجز |
+| `GET /api/payments/:providerRef` | حالة الدفع للاستعلام الدوري | مرجع الدفع |
+| `POST /api/payments/:provider/callback` | webhook المزود | HMAC + طابع زمني |
+| `POST /api/manage/session` | فتح جلسة إدارة بكود ورقم وكود تحقق | حد 12/دقيقة |
+| `GET /api/manage/booking` | حجز المريض | `x-manage-token` |
+| `POST /api/manage/booking/cancel` | إلغاء المريض | `x-manage-token` |
+| `POST /api/manage/booking/reschedule` | تعديل المريض للميعاد | `x-manage-token` |
+| `POST /api/staff/login` · `POST /api/staff/logout` · `GET /api/staff/me` | جلسة الفريق | حد 8/دقيقة للدخول |
+| `GET /api/staff/agenda` · `GET /api/staff/bookings/:code` · `GET /api/staff/patients/:id` | قراءة | جلسة موظف |
+| `GET /api/staff/settings` | الإعدادات الفعالة | `admin` |
+| `POST /api/staff/bookings/:code/verify-payment` | إعادة سؤال المزود | جلسة + CSRF |
+| `POST /api/staff/bookings/:code/manual-payment` | دفع يدوي بإيصال وسبب | `admin`/`reception` + CSRF |
+| `POST /api/staff/bookings/:code/refund` | استرجاع يدوي | `admin`/`reception` + CSRF |
+| `POST /api/staff/bookings/:code/status` | حالة الزيارة | جلسة + CSRF |
+| `POST /api/staff/bookings/:code/cancel` | إلغاء من العيادة | جلسة + CSRF |
+| `POST /api/staff/bookings/:code/no-show` | عدم حضور | جلسة + CSRF |
+| `POST /api/staff/patients/:id/tooth` | تحديث سن | `admin`/`doctor` + CSRF |
+| `GET /health` | فحص حياة | عام |
+
+**مغلف الأخطاء واحد لكل الـ API:**
 
 ```json
-{ "code": "SLOT_TAKEN", "messageAr": "الميعاد ده اتحجز قبل ما نأكده.", "retryable": false,
-  "fields": {}, "alternatives": [ { "start": "...", "doctorId": 3 } ] }
+{
+  "code": "SLOT_TAKEN",
+  "messageAr": "الميعاد ده اتحجز قبل ما نأكده. اختار ميعاد تاني من المواعيد المتاحة.",
+  "retryable": false,
+  "alternatives": [{ "date": "2026-12-26", "start": "16:30", "doctorId": 3 }]
+}
 ```
 
-Codes: `VALIDATION`, `SLOT_TAKEN`, `HOLD_EXPIRED`, `NO_AVAILABILITY`, `PAYMENT_FAILED`,
-`PAYMENT_PENDING`, `PROVIDER_UNAVAILABLE`, `RATE_LIMITED`, `UNAUTHORIZED`, `FORBIDDEN`,
-`NOT_FOUND`, `CONFLICT`, `INTERNAL`.
+الرموز: `VALIDATION` (422)، `SLOT_TAKEN` (409)، `HOLD_EXPIRED` (410)، `NO_AVAILABILITY` (409)، `PAYMENT_FAILED` (402)، `PAYMENT_PENDING` (409)، `PROVIDER_UNAVAILABLE` (503)، `RATE_LIMITED` (429)، `UNAUTHORIZED` (401)، `FORBIDDEN` (403)، `NOT_FOUND` (404)، `CONFLICT` (409)، `INTERNAL` (500). النص العربي لكل رمز موجود مرة واحدة في `src/http/errors.js`، فتستطيع الواجهة عرض أي فشل دون اختراع نص.
 
-## Security
+## الاختبارات
 
-- Staff passwords are hashed with scrypt; sessions are random tokens stored hashed, sent
-  as an httpOnly, SameSite=Lax cookie, with a CSRF token required on every mutating
-  staff request.
-- Roles: `admin`, `reception`, `doctor`. Doctors only ever see their own agenda and their
-  own patients.
-- Webhooks are verified with an HMAC from the environment; a payment is never confirmed
-  from a browser redirect.
-- No card data is stored or logged. No PII in logs: the request logger writes method,
-  path, status and duration only.
-- `npm run secret-scan` fails the build if a credential-shaped string is committed, and
-  CI runs it.
+```bash
+npm test            # node --test test/*.test.js
+npm run secret-scan # يفشل عند وجود ما يشبه بيان اعتماد
+```
 
-## Demo data
+النتيجة على هذا المستودع (Node 22.24، 21 ديسمبر 2026): **39 اختبارًا، 39 ناجحًا، 0 فاشل، في نحو 15 ثانية**، والعملية تنتهي وحدها. كل ملف اختبار يفتح قاعدة بيانات مؤقتة خاصة به في مجلد مؤقت، ويضبط سر webhook ثابتًا قبل تحميل الإعدادات، فلا تتلوث الاختبارات ببعضها ولا بملف `data/clinic.db`.
 
-Every figure below is invented for this demo. A real clinic replaces all of it before
-launch, and nothing here should be shown to a clinic as if it were real:
+| الملف | العدد | ما يغطيه |
+| --- | --- | --- |
+| `test/slots.test.js` | 6 | ساعات العيادة، الجمعة 16:00، آخر ميعاد 20:30، أن الخدمة الأطول تنتهي قبل الإغلاق، إغلاق المواعيد الماضية، رفض موعد خارج الشبكة مع بدائل وقبول موعد داخل الشبكة، وخلو العقد من أي اختيار فرع |
+| `test/booking.test.js` | 6 | الحجز المؤقت ومنع التداخل مع بدائل، تكرار `Idempotency-Key` يعيد نفس الحجز، غياب المفتاح خطأ تحقق، بقاء بيانات التواصل على الحجز دون الالتصاق بملف مريض، الاسترجاع خارج النافذة وداخلها، وإلغاء العيادة يسترجع دائمًا |
+| `test/deposit.test.js` | 7 | تأكيد webhook موقّع وإعادة إرساله بلا أثر، رفض توقيع خاطئ وأن إعادة التوجيه لا تؤكد، انتهاء حجز غير مدفوع وتحرير الخلية مع حفظ بيانات المريض، الدفع بعد الانتهاء في الحالتين، فشل الدفع، وحساب نسبة الإيداع بأرضية |
+| `test/hardening.test.js` | 9 | الحجز المنتهي لا يعطّل مريضًا، خدمة 45 دقيقة تحتل خليتين، تعديل ميعاد يصطدم بحجز محجوز يحفظ الخلايا الأصلية، التعديل الناجح يحرر القديمة، 20,000 كود حجز فريد وسليم الشكل، سقف الرقم وسقف العنوان، الموعد النهائي للاسترجاع في الاتجاهين، ثبات السعر كنسخة وقت الحجز، وإعادة سؤال المزود لدفعة عالقة |
+| `test/staff.test.js` | 5 | الدخول وكلمة السر الخطأ وCSRF، نطاق الطبيب ومنعه من تسجيل الأموال، اشتراط الإيصال والسبب في الدفع اليدوي، خريطة الأسنان (FDI وترتيب الأسطح)، واستبعاد الحجوزات المؤقتة من الأجندة |
+| `test/concurrency.test.js` | 1 | ثمانية اتصالات متوازية على خلية واحدة، عشرة أدوار، وفائز واحد في كل دور |
+| `test/views.test.js` | 5 | العملة تُقرأ من الحمولة لا من القالب، الرجوع لعملة الدفع عند غياب عملة الحجز، عرض الموعد النهائي للاسترجاع كنص الـ API، عدم تسريب طابع ISO في سطر الدفع، والتمييز بين مريض مبدئي ومريض مؤكد |
 
-- the clinic name «سنان», the tagline «عيادة أسنان · المنصورة» and the founding year 2014
-- the rating 4.8 out of 5 with 312 reviews, and the 6,400 patients figure
-- the nine doctors, their names, specialties and years of experience
-- the clinic address, landmark, floor note and the phone number 050 000 0000
-- the twelve treatments, every price and price unit, the 150 EGP consultation and the
-  6-month instalment offer
-- the four bookable services and their durations
-- the three demo patients and their bookings
-- the tooth chart sample data
+ما لا تغطيه الاختبارات: لا اختبار متصفح لواجهتي المريض والفريق، ولا اختبار حمل، ولا اختبار ضد مزود دفع حقيقي. الصور في هذا الملف أُخذت يدويًا من تشغيل فعلي.
 
-The payment providers are demo implementations: no network, no credentials, no money.
-The patient verification code is fixed at 1234 and flagged `demo: true` in the API.
+## ملاحظات الأمان
 
-## Tests
+- **كلمات السر**: scrypt بمعاملات `N=16384, r=8, p=1` وملح عشوائي لكل حساب. لا تُخزَّن كلمة السر نفسها ولا تُسجَّل.
+- **الجلسات**: رمز عشوائي 32 بايت، ويُخزَّن هاشه فقط. الكوكي `HttpOnly` و`SameSite=Lax`، و`Secure` عند `COOKIE_SECURE=true`. صلاحية 12 ساعة افتراضيًا.
+- **CSRF**: كل طلب موظف يغيّر شيئًا يحتاج رمز الجلسة في `x-csrf-token` أو حقل `csrf`. نماذج المريض تحمل رمزًا مشتقًا من رمز جلسته أيضًا.
+- **الأدوار**: `admin` و`reception` و`doctor`، وتُفرض في الوسيط لا في القالب. الطبيب مقيّد بحجوزات مرضاه.
+- **الـ webhook**: HMAC على `providerRef.status.amount.currency.timestamp`، ومقارنة بزمن ثابت، ونافذة زمنية 300 ثانية، وتحقق من المبلغ والعملة ومن أن الدفع يخص الحجز نفسه. لا يوجد أي مسار آخر لتأكيد الدفع.
+- **أكواد الحجز**: `SN-` وثمانية رموز من أبجدية 32 رمزًا مولّدة من مولّد عشوائي آمن، أي 32⁸ ≈ 1.1×10¹² احتمالًا. الكود وحده لا يكفي: إدارة الحجز تحتاج رقم الموبايل وكود التحقق، والجلسة ساعتان.
+- **خصوصية المريض قبل الدفع**: دفتر المرضى لا يُلمس قبل تأكيد الإيداع، والخطأ في الكود أو الرقم يعيد نفس الرسالة حتى لا يؤكد وجود حجز.
+- **حدود الإساءة**: 20 حجزًا في الدقيقة لكل عنوان، و12 جلسة إدارة في الدقيقة، و8 محاولات دخول في الدقيقة، وسقف 5 حجوزات مفتوحة لكل عنوان و2 لكل رقم.
+- **التكرار**: `Idempotency-Key` على إنشاء الحجز وبدء الدفع، ومفتاح تكرار على الاسترجاعات.
+- **البيانات الحساسة**: لا تُخزَّن بيانات كارت ولا تُسجَّل. سجل الطلبات يكتب الطريقة والمسار والحالة والزمن فقط، دون أجسام ولا استعلامات.
+- **الأسرار**: `PAYMENT_WEBHOOK_SECRET` إلزامي في الإنتاج، و`npm run secret-scan` (ويُشغَّل في CI) يفشل عند وجود ما يشبه مفتاحًا أو كلمة سر في الشجرة أو في تاريخ المستودع.
 
-`npm test` runs the node:test suite against throwaway databases. Current result: **25
-tests, 25 pass, 0 fail**, in about 11 seconds, and the process exits on its own.
+## النشر
 
-It covers the clinic hours and the Friday rule, the 20:30 last appointment, that a time
-off the grid is refused rather than silently accepted, that the contract carries no
-branch selection, eight parallel
-holds on one slot in separate workers with exactly one winner, replayed booking requests,
-replayed webhooks, bad signatures, expiry and release, paid-after-expiry in both
-directions, a failed payment, the server-side deposit arithmetic, refunds and forfeits
-(automatic outside the window, forfeit inside it, clinic cancellation always full),
-staff sign-in, CSRF, doctor scope, manual payment with receipt and reason, and the FDI
-tooth chart.
+المشروع اليوم تطبيق Node واحد يخدم الـ API والموقع والصفحات، ويكتب في ملف SQLite واحد. هذا مناسب لعرض ولعيادة صغيرة على جهاز واحد، وليس لعيادة بعدة أجهزة متزامنة.
 
-## Documentation
+**قبل أي نشر حقيقي:**
 
-- `docs/api.md` - the API in prose, with the error codes
-- `docs/openapi.yaml` - the same contract as OpenAPI 3
-- `docs/demo-walkthrough.md` - a five-minute path through the demo
+1. `NODE_ENV=production` و`PAYMENT_WEBHOOK_SECRET` بقيمة عشوائية طويلة، وإلا رفض التطبيق الإقلاع.
+2. `COOKIE_SECURE=true` خلف HTTPS، مع `PUBLIC_BASE_URL` بالعنوان العام لأن صفحات المزود التجريبي تُبنى منه.
+3. عملية واحدة فقط تكتب في الملف: SQLite بوضع WAL يسمح بقارئين ومعه، لكن الكاتب واحد. لا تشغّل نسختين على نفس الملف.
+4. نسخ احتياطي دوري لملف القاعدة (ومعه `-wal` و`-shm`)، أو نسخة `sqlite3 .backup`.
+5. المراقبة على `/health`، والسجلات على المخرجات القياسية (لا ملفات سجل داخلية).
+6. المهام الدورية تعمل داخل العملية: تحرير الحجوزات المنتهية كل 60 ثانية، ومطابقة المدفوعات العالقة كل 120 ثانية بعد 10 دقائق انتظار. لا حاجة لعامل خارجي، لكن العملية يجب أن تبقى حية.
+7. الترحيلات تُطبَّق عند الإقلاع؛ خذ نسخة قبل كل تحديث.
+8. استبدل بيانات العرض: الخدمات والأسعار وقاعدة الإيداع والنافذة وساعات العمل والأطباء وحسابات الفريق. البذر عرض، وليس نقطة بداية للنشر.
 
-## Batches
+**ما ليس في المستودع:** لا `Dockerfile` ولا `docker-compose` ولا خط نشر، ولا مزود دفع حقيقي، ولا إرسال SMS أو واتساب. الموقع نفسه يُقدَّم من نفس العملية (`express.static` على `public/`)، فإن أردت تقديمه من CDN انقل `public/` كما هو.
 
-1. `chore` - scaffold, README, .gitignore, .env.example, secret scan, CI skeleton
-2. `feat(db)` - schema, migrations, slot-cell uniqueness, demo seed
-3. `feat(auth)` - staff auth and roles, audit, rate limit, error envelope
-4. `feat(booking)` - services, doctors, availability, hold, booking, manage
-5. `feat(deposit)` - provider interface, demo providers, webhook, expiry
-6. `feat(staff)` - agenda, deposit chips, intake, patient file, tooth chart
-7. `feat(frontend)` - the public front end and deposit screens (separate owner)
-8. `test/docs` - end-to-end paths, OpenAPI, demo walkthrough, tag `v0.1.0-demo`
+**الطريق إلى PostgreSQL عند الحاجة للتوسع:** استبدل السائق بـ `pg`، وترجم المخطط (الفهرس الفريد الجزئي موجود في PostgreSQL بنفس الصيغة)، وحوّل `BEGIN IMMEDIATE` إلى `SELECT … FOR UPDATE` على صف الطبيب أو إلى قيد استبعاد `btree_gist`. كل ما فوق قاعدة البيانات (الحقول، وآلة حالات الإيداع، وواجهة المزود) لا يتغير. وانقل حدود المعدل ومفاتيح التكرار إلى مخزن مشترك (Redis) لأنها اليوم في ذاكرة العملية.
 
-## Demo versus real
+## الإعدادات
 
-Demo: payment providers (no network call, no credentials, no money), the patient
-verification code, the seed clinic and all its content, the outbound WhatsApp/phone
-links, and the absence of SMS or email delivery.
+القيم الافتراضية من `src/config.js` و`.env.example`:
 
-Real: the schema and constraints, the booking transaction and its concurrency guarantee,
-the deposit state machine and its idempotency, refund arithmetic and caps, auth, roles,
-audit and validation.
+| المتغير | الافتراضي | الأثر |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | `production` يفرض وجود سر الـ webhook ويشدّد الكوكي مع `COOKIE_SECURE` |
+| `PORT` | `3000` | منفذ الاستماع |
+| `PUBLIC_BASE_URL` | `http://localhost:3000` | أصل الروابط المطلقة، ومنها `payUrl` |
+| `DB_FILE` | `./data/clinic.db` | مسار ملف SQLite |
+| `CLINIC_TIMEZONE` | `Africa/Cairo` | المنطقة التي تُعرض بها كل الأوقات |
+| `SLOT_STEP_MINUTES` | `30` | خطوة شبكة المواعيد وحجم الخلية |
+| `BOOKING_HORIZON_DAYS` | `14` | أقصى يوم يمكن الحجز فيه |
+| `BOOKING_MIN_LEAD_MINUTES` | `60` | أقل مهلة قبل الميعاد |
+| `DEPOSIT_MODE` | `percent` | `percent` أو `fixed` (وإعدادات العيادة تتجاوزه) |
+| `DEPOSIT_PERCENT` | `20` | نسبة الإيداع |
+| `DEPOSIT_FIXED_PIASTERS` | `20000` | الإيداع الثابت بالقروش |
+| `DEPOSIT_MIN_PIASTERS` | `5000` | أرضية الإيداع |
+| `DEPOSIT_HOLD_MINUTES` | `30` | مدة الحجز المؤقت قبل الدفع |
+| `CANCELLATION_WINDOW_HOURS` | `24` | نافذة الاسترجاع الكامل |
+| `RESCHEDULE_MIN_LEAD_MINUTES` | `120` | آخر وقت يعدّل فيه المريض ميعاده |
+| `PAYMENT_PROVIDERS` | `instapay,vodafone_cash,card` | المزودون المتاحون، بالترتيب |
+| `PAYMENT_WEBHOOK_SECRET` | لا قيمة (يولَّد عشوائيًا في التطوير) | سر توقيع الـ webhook، إلزامي في الإنتاج |
+| `SESSION_TTL_HOURS` | `12` | صلاحية جلسة الموظف |
+| `COOKIE_SECURE` | `false` | إضافة `Secure` لكوكي الجلسة |
+| `SEED_DEMO` | `true` | بذر بيانات العرض عند إقلاع قاعدة فارغة |
+| `DEMO_STAFF_PASSWORD` | لا قيمة | كلمة سر ثابتة لحسابات العرض |
+| `RELEASE_SWEEP_SECONDS` | `60` | دورة تحرير الحجوزات المنتهية |
+| `MAX_ACTIVE_HOLDS_PER_PHONE` | `2` | سقف الحجوزات المفتوحة لكل رقم |
+| `MAX_ACTIVE_HOLDS_PER_IP` | `5` | سقف الحجوزات المفتوحة لكل عنوان |
+| `WEBHOOK_TOLERANCE_SECONDS` | `300` | نافذة قبول طابع الـ webhook |
+| `RECONCILE_AFTER_MINUTES` | `10` | انتظار قبل إعادة سؤال المزود عن دفعة عالقة |
+| `RECONCILE_SWEEP_SECONDS` | `120` | دورة المطابقة |
 
-## Going live: what a clinic changes
+إعدادات العيادة التشغيلية (وضع الإيداع ونسبته وأرضيته، ومدة الحجز المؤقت، ونافذة الاسترجاع، ونص السياسة، وكود التحقق التجريبي) موجودة أيضًا في جدول `settings` في قاعدة البيانات، وهي التي تتغلب على متغيرات البيئة عند وجودها.
 
-The honest list, shortest first.
+## حدود معروفة
 
-1. **A real payment provider.** Replace the three sandbox providers with one real
-   integration (Paymob, Fawry or the clinic's bank), keep the same interface, set
-   `PAYMENT_WEBHOOK_SECRET` from the provider, and test the callback against their
-   sandbox. Nothing else in the deposit flow changes.
-2. **Delivery.** Real SMS or WhatsApp for the booking code and the confirmation; the
-   demo sends nothing.
-3. **Identity.** Replace the fixed verification code with a real OTP, and decide whether
-   patients sign in at all.
-4. **Their data.** Their services, prices, deposit rule, cancellation window, policy
-   text, hours, doctors and staff accounts. The seed is a demo, not a starting
-   point to ship.
-5. **Their content.** The public front end still carries demo figures; the README of the
-   front end lists them.
-6. **Operations.** Backups of the SQLite file (or move to Postgres for concurrency beyond
-   one process), HTTPS with `COOKIE_SECURE=true`, log retention, and a support phone for
-   the failed-payment path.
-7. **A real booking UI for the patient page.** Rescheduling there takes a raw
-   `YYYY-MM-DD` and `HH:MM` in native inputs, which is fine for a staff tool and not for
-   a patient. It needs the day strip and slot picker wired to `/api/availability`.
-8. **The tooth chart reviewed by a dentist** before it is shown to a clinic as finished.
+هذه قائمة بما يفعله الكود اليوم ولا يفعله، مبنية على قراءة الشجرة لا على نوايا:
 
-## Known gaps
+- **SQLite كاتب واحد.** مناسب لعملية واحدة؛ عدة أجهزة تكتب في نفس الملف تنتظر بعضها. الطريق إلى PostgreSQL موصوف في قسم النشر.
+- **لا إرسال رسائل.** لا SMS ولا واتساب: كود الحجز يظهر على الشاشة فقط، وكود التحقق ثابت `1234` ومعلَّم `demo: true` في الرد. النسخة الحقيقية تحتاج OTP وإرسالًا فعليًا.
+- **المزودون الثلاثة اختبار.** لا اتصال بشبكة ولا بيانات اعتماد ولا أموال. صفحة الدفع صفحة محلية على هذا السيرفر.
+- **لا حسابات مرضى.** الوصول للحجز بكود ورقم وكود تحقق فقط، والجلسة ساعتان، ثم يلزم الدخول من جديد.
+- **خريطة الأسنان عمل جديد لم يراجعه طبيب أسنان.** بُنيت هنا لأول مرة (الموقع الثابت لا يحتوي odontogram)، وتحتاج مراجعة سريرية قبل عرضها كأداة جاهزة.
+- **لا تأمين ولا تقسيط ولا فاتورة إلكترونية ولا تعدد فروع.** الإعدادات كلها لفرع واحد، والجداول لا تحمل بُعد فرع.
+- **إخفاء كود الحجز في السجل ناقص.** التعبير في `src/http/logger.js` يتوقع ستة رموز بينما الكود ثمانية، فيبقى رمزان ظاهرين في السطر (`GET /staff/bookings/:codeK2`). لا يُسجَّل أي شيء آخر من الطلب، لكن السطر يحتاج تصحيحًا.
+- **أرقام هندية في شاشتين.** جدول مدفوعات الموظف وسجل أحداث الحجز في صفحة الموظف يطبعان الوقت بـ `toLocaleString('ar-EG')` دون تحويل، فتظهر بأرقام هندية خلافًا لقاعدة الأرقام اللاتينية المتبعة في بقية الواجهات.
+- **أمران في `package.json` بلا ملفات.** `npm run demo:pay` و`npm run demo:expire` يشيران إلى `scripts/demo-pay.js` و`scripts/demo-expire.js` وهما غير موجودين؛ الأمر المتاح فعلًا هو `npm run demo:state`.
+- **لا صفحة فهرس للعرض.** المسارات موجودة ومفردة، لكن لا توجد صفحة `/demo` تجمعها.
+- **`.env` لا يُقرأ تلقائيًا.** التطبيق يقرأ بيئة العملية؛ استخدم `node --env-file=.env src/server.js` أو صدّر المتغيرات.
+- **حدود المعدل في الذاكرة.** تعمل لعملية واحدة، وتُصفَّر عند إعادة التشغيل.
+- **ملف المريض غير مقيّد بالدور.** `/staff/patients/:id` و`GET /api/staff/patients/:id` يحتاجان جلسة موظف فقط، فأي موظف مسجّل يفتح ملف أي مريض بالمعرّف. الأجندة والحجوزات مقيّدة بدور الطبيب، وملف المريض ليس كذلك بعد.
+- **الأجندة يوم واحد في المرة، ولا بحث عن مريض.** لا ترقيم صفحات ولا شاشة بحث؛ الوصول للمريض من حجزه أو برابط ملفه.
+- **معرّف طريقة الدفع يظهر كما هو.** صفحة المريض تعرض `instapay` بدل الاسم العربي في سطر «طريقة الدفع».
+- **لا اختبارات متصفح ولا اختبار حمل.** التغطية كلها على مستوى الـ API والمنطق والقوالب.
 
-- The tooth chart is drawn here for the first time: the built site has no odontogram, so
-  this is new work to review, not a port. It uses FDI numbering (not mirrored) and the
-  surfaces are recorded per tooth.
-- No insurance, instalments, e-invoice or multi-tenancy. Settings are single-clinic.
+## الخطوات الجاية (مقترحة)
+
+هذه قائمة عمل مقترحة، لا التزامات:
+
+1. **مزود دفع حقيقي واحد** (Paymob أو Fawry أو بنك العيادة) خلف نفس واجهة المزود، مع اختبار الـ callback على sandbox المزود. لا شيء آخر في مسار الإيداع يتغير.
+2. **OTP حقيقي وإرسال SMS أو واتساب** لكود الحجز والتأكيد، وإزالة الكود الثابت.
+3. **مراجعة خريطة الأسنان من طبيب أسنان** قبل عرضها، ثم استيراد الأشعة وربطها بالزيارة.
+4. **شاشة إعدادات للعيادة.** القراءة موجودة (`GET /api/staff/settings`) لكن لا واجهة لتحرير الإيداع أو النافذة أو نص السياسة.
+5. **إيصالات وفواتير قابلة للطباعة** من صفحة الحجز وملف المريض.
+6. **تصحيح الملاحظات الصغيرة** أعلاه: إخفاء الكود في السجل، والأرقام في الشاشتين، وأوامر `package.json` المعلقة.
+7. **الانتقال إلى PostgreSQL وRedis** عند تشغيل أكثر من عملية أو أكثر من جهاز.
+8. **حسابات مرضى اختيارية** بسجل زيارات، إن أرادت العيادة ذلك.
+9. **نشر مؤتمت**: حاوية، ونسخ احتياطي مجدول، ومراقبة على `/health`.
+10. **اختبارات متصفح** لرحلتي المريض والفريق.
+
+## الترخيص
+
+- **لا يوجد ملف `LICENSE` في هذا المستودع**، و`package.json` يعلن `"private": true` بلا حقل ترخيص. الكود مملوك لصاحبه، ولا يُمنح بهذا الملف أي حق استخدام أو إعادة نشر خارج ما يتفق عليه صراحةً. قبل أي مشاركة خارجية يُضاف ترخيص مكتوب.
+- **الصور**: كل صور الموقع من Pexels تحت Pexels License، وسجل الترخيص الكامل (الملف، صفحة المصدر، المصوّر، الترخيص، تاريخ التنزيل) في [`public/docs/assets-licenses/index.md`](public/docs/assets-licenses/index.md). الترخيص يمنع أي استخدام يوحي بأن الأشخاص في الصور يوصون بالعيادة أو بخدماتها، ولهذا كُتب تحت صور الأطباء أنها نماذج توضيحية.
+- **الخط**: خط Cairo مضمّن في `site/fonts3.css` كـ woff2 داخل المستودع، فلا يعتمد البناء على أي ملف خارجي.
