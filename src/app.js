@@ -52,6 +52,14 @@ function createApp({ db, conf = config } = {}) {
     if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_BUSY')) {
       err = new AppError('CONFLICT', { messageAr: 'الموقع مشغول بلحظة. جرّب تاني.' });
     }
+    // A body the parser could not read is the caller's mistake, not ours.
+    if (err && err.type === 'entity.parse.failed') err = new AppError('BAD_JSON');
+    if (err && err.type === 'entity.too.large') err = new AppError('PAYLOAD_TOO_LARGE');
+    // The database cannot be written (read-only file, full disk, failing IO): say so with
+    // a retryable 503 instead of an opaque INTERNAL.
+    if (err && typeof err.code === 'string' && /^SQLITE_(READONLY|FULL|IOERR|CANTOPEN|PERM)/.test(err.code)) {
+      err = new AppError('UNAVAILABLE');
+    }
     const error = err instanceof AppError ? err : new AppError('INTERNAL');
     if (!(err instanceof AppError)) {
       process.stderr.write(`unhandled: ${err && err.stack ? err.stack.split('\n')[0] : err}\n`);

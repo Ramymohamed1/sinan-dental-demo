@@ -6,6 +6,9 @@
  * failure without inventing text.
  */
 const DEFINITIONS = {
+  BAD_JSON: { status: 400, retryable: false, messageAr: 'الطلب مش JSON صحيح. راجع البيانات وابعت تاني.' },
+  PAYLOAD_TOO_LARGE: { status: 413, retryable: false, messageAr: 'الطلب أكبر من المسموح. قلل البيانات وابعت تاني.' },
+  UNAVAILABLE: { status: 503, retryable: true, messageAr: 'الخدمة مش قادرة تكتب دلوقتي. جرّب بعد شوية.' },
   VALIDATION: { status: 422, retryable: false, messageAr: 'فيه بيانات ناقصة أو مش مظبوطة. راجع الحقول المعلّمة.' },
   SLOT_TAKEN: { status: 409, retryable: false, messageAr: 'الميعاد ده اتحجز قبل ما نأكده. اختار ميعاد تاني من المواعيد المتاحة.' },
   HOLD_EXPIRED: { status: 410, retryable: false, messageAr: 'مدة حجز الميعاد خلصت. اختار ميعاد جديد وكمّل الحجز.' },

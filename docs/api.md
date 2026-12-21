@@ -13,6 +13,9 @@ Every error uses one envelope:
 
 | code | status | when |
 | --- | --- | --- |
+| `BAD_JSON` | 400 | the body is not valid JSON |
+| `PAYLOAD_TOO_LARGE` | 413 | the body is over the limit (100 KB JSON, 64 KB webhook) |
+| `UNAVAILABLE` | 503 | the database cannot be written right now (read-only file, full disk) |
 | `VALIDATION` | 422 | a field is missing or malformed; `fields` names them |
 | `SLOT_TAKEN` | 409 | the slot went while the patient was deciding; `alternatives` has three |
 | `HOLD_EXPIRED` | 410 | the hold ran out; pick a new time |

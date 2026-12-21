@@ -12,7 +12,16 @@ const config = require('../config');
 function openDb(file = config.dbFile) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
-  db.pragma('journal_mode = WAL');
+  try {
+    db.pragma('journal_mode = WAL');
+  } catch (err) {
+    db.close();
+    // The first PRAGMA needs to write; when it cannot, say why instead of printing a
+    // better-sqlite3 stack trace at boot.
+    throw new Error(
+      `cannot open the database at ${file}: the file or its directory is not writable (${err && err.code ? err.code : err})`,
+    );
+  }
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   db.pragma('synchronous = NORMAL');
