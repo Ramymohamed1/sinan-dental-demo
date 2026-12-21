@@ -11,6 +11,18 @@ const ICON = {
   x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
 };
 
+/* Currency comes from the payload, on the booking and on the payment. A template
+   that hardcodes one is how a demo ends up wrong in a second market. */
+const CURRENCY = { EGP: 'ج.م' };
+function unit(p) {
+  const code = (p && (p.currency || (p.payment && p.payment.currency))) || '';
+  return CURRENCY[code] || code;
+}
+function money(p, piasters) {
+  const u = unit(p);
+  return `<span class="num">${egp(piasters)}</span>${u ? ' ' + esc(u) : ''}`;
+}
+
 const TONE = {
   confirmed: 'ok', refunded: 'ok',
   pending: 'warn', processing: 'warn', paid_after_expiry: 'warn',
@@ -68,18 +80,23 @@ function depositCard(p, view) {
          ? `<div class="prow"><span class="l">اتأكد</span><span class="v">${esc(latin(p.payment.paidAtDisplay))}</span></div>`
          : ''}`
     : '';
+  // The display string is the backend's, rule included: it owns the 24h anchor and
+  // the reschedule re-anchor, so the view never formats the timestamp again. The
+  // timestamp rides along as a data attribute for the client-side countdown only.
   const refundDeadline = p.refundDeadlineDisplay
-    ? `<div class="prow"><span class="l">آخر ميعاد لإلغاء باسترداد كامل</span><span class="v num">${esc(latin(p.refundDeadlineDisplay))}</span></div>`
+    ? `<div class="prow" data-refund-deadline="${esc(p.refundDeadlineAt || '')}">
+        <span class="l">آخر ميعاد للاسترجاع الكامل${p.policy && p.policy.insideWindow ? ' · خلص' : ''}</span>
+        <span class="v num">${esc(latin(p.refundDeadlineDisplay))}</span></div>`
     : '';
   const refunds = p.refunds && p.refunds.length
     ? `<div class="prow"><span class="l">الاسترداد</span><span class="v">${p.refunds
-        .map((r) => `${egp(r.amountPiasters)} ج.م <small>${r.kind === 'automatic' ? 'تلقائي' : 'بيد الموظف'}</small>`)
+        .map((r) => `${money(p, r.amountPiasters)} <small>${r.kind === 'automatic' ? 'تلقائي' : 'بيد الموظف'}</small>`)
         .join('<br>')}</span></div>`
     : '';
   return `<div class="pcard">
   <h2>الإيداع</h2>
-  <div class="pbig"><span class="num">${egp(p.depositPiasters)}</span> ج.م
-    <span class="pmeta" style="font-weight:600">من أصل ${egp(p.pricePiasters)} ج.م قيمة الخدمة</span></div>
+  <div class="pbig">${money(p, p.depositPiasters)}
+    <span class="pmeta" style="font-weight:600">من أصل ${money(p, p.pricePiasters)} قيمة الخدمة</span></div>
   <div class="prows">${deadline}${pay}${refundDeadline}${refunds}</div>
   <div class="pnote">${p.policy.lines.map((line) => `<p>${esc(line)}</p>`).join('')}</div>
 </div>`;
@@ -99,7 +116,7 @@ function payCard(p, methods, view) {
       .join('')}
   </div>
   <input type="hidden" name="csrf" value="${esc(p.csrf)}">
-  <button class="btn" type="submit" style="margin-top:12px">كمّل الدفع · <span class="num">${egp(p.depositPiasters)}</span> ج.م</button>
+  <button class="btn" type="submit" style="margin-top:12px">كمّل الدفع · ${money(p, p.depositPiasters)}</button>
   <p class="hint">دفع تجريبي: مفيش فلوس حقيقية ومفيش مزود دفع حقيقي.</p>
 </form>`;
 }
@@ -215,6 +232,17 @@ var n=parseInt(el.textContent,10)||0;
 setInterval(function(){if(n>0){n-=1;el.textContent=String(n);}},60000);})();
 </script>`;
 
+/* patient.verified is false from the hold until the signed webhook confirms. The
+   backend deliberately refuses to merge a provisional row with an existing patient,
+   so the page says so rather than implying a patient file exists. */
+function provisionalCard(p) {
+  if (!p.patient || p.patient.verified !== false) return '';
+  return `<div class="pnote" style="margin-top:10px">
+  <span class="pbadge">حجز مبدئي</span>
+  <p style="margin-top:6px">الاسم والرقم محفوظين على الحجز ده بس، ومش مربوطين بأي ملف مريض قديم.
+  الحجز بيتأكد أول ما الإيداع يتأكد.</p></div>`;
+}
+
 function bookingPage({ payload, view, methods = [], notice = null, error = null }) {
   const body = `
 <h1 class="ph1">حجزك في سنان</h1>
@@ -222,6 +250,7 @@ function bookingPage({ payload, view, methods = [], notice = null, error = null 
 ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
 ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
 ${stateCard(view)}
+${provisionalCard(payload)}
 ${appointmentCard(payload)}
 ${depositCard(payload, view)}
 ${payCard(payload, methods, view)}
@@ -249,13 +278,13 @@ ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
   return page({ title: 'افتح حجزك', body });
 }
 
-function payPage({ providerRef, providerLabel, amountPiasters, bookingCode }) {
+function payPage({ providerRef, providerLabel, amountPiasters, currency, bookingCode }) {
   const body = `
 <h1 class="ph1">${esc(providerLabel)}</h1>
 <p class="psub">صفحة دفع تجريبية · الحجز <span class="num">${esc(bookingCode)}</span></p>
 <div class="pcard">
   <h2>المبلغ المطلوب</h2>
-  <div class="pbig"><span class="num">${egp(amountPiasters)}</span> ج.م</div>
+  <div class="pbig">${money({ currency }, amountPiasters)}</div>
   <p class="hint">دي محاكاة لمزود الدفع. مفيش اتصال بأي مزود حقيقي ومفيش فلوس بتتحرك.</p>
   <form method="post" action="/demo/pay/${esc(providerRef)}" class="pform">
     <input type="hidden" name="outcome" value="paid">
