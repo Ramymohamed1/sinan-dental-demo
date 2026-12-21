@@ -39,20 +39,27 @@ function parseDetails(body) {
   const fields = {};
   const name = string(body.fullName, { field: 'fullName', min: 2, max: 80 });
   const tel = phone(body.phone, { field: 'phone' });
-  Object.assign(fields, name.errors, tel.errors);
   const notes = string(body.notes, { field: 'notes', required: false, max: 500 });
+  // Every field's errors belong in the same map; the notes and intake limits used to be
+  // checked and then dropped, so an over-long note was stored without complaint.
+  Object.assign(fields, name.errors, tel.errors, notes.errors);
 
   const intakeBody = body.intake || {};
+  const complaint = string(intakeBody.chiefComplaint, { field: 'intake.chiefComplaint', required: false, max: 300 });
+  const allergies = string(intakeBody.allergies, { field: 'intake.allergies', required: false, max: 300 });
+  const medications = string(intakeBody.medications, { field: 'intake.medications', required: false, max: 300 });
+  const intakeNotes = string(intakeBody.notes, { field: 'intake.notes', required: false, max: 500 });
+  Object.assign(fields, complaint.errors, allergies.errors, medications.errors, intakeNotes.errors);
   const intake = {
-    chiefComplaint: string(intakeBody.chiefComplaint, { field: 'intake.chiefComplaint', required: false, max: 300 }).value,
+    chiefComplaint: complaint.value,
     conditions: Array.isArray(intakeBody.conditions)
       ? intakeBody.conditions.filter((c) => typeof c === 'string').slice(0, 12).map((c) => c.slice(0, 60))
       : [],
-    allergies: string(intakeBody.allergies, { field: 'intake.allergies', required: false, max: 300 }).value,
-    medications: string(intakeBody.medications, { field: 'intake.medications', required: false, max: 300 }).value,
+    allergies: allergies.value,
+    medications: medications.value,
     smoker: boolean(intakeBody.smoker),
     pregnant: boolean(intakeBody.pregnant),
-    notes: string(intakeBody.notes, { field: 'intake.notes', required: false, max: 500 }).value,
+    notes: intakeNotes.value,
   };
   if (Object.keys(fields).length) throw validation(fields);
   return { fullName: name.value, phone: tel.value, notes: notes.value, intake };
