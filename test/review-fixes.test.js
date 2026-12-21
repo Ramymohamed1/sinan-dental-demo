@@ -183,3 +183,47 @@ test('public responses are gzipped and patient paths are not', async () => {
   assert.equal(JSON.parse(missingBody.toString('utf8')).code, 'NOT_FOUND');
   await server.close();
 });
+
+test('a booking on an existing patient phone does not rename that patient', async () => {
+  const { db } = freshDb();
+  const server = await startServer(db);
+  const { callback } = require('./helpers');
+  const date = openDate(db);
+  const phone = '01098765000';
+
+  const first = await server.req('POST', '/api/bookings', {
+    body: { service: 'consultation', date, time: '10:00', phone },
+    headers: { 'idempotency-key': 'rename-0001' },
+  });
+  await server.req('PATCH', `/api/bookings/${first.body.code}/details`, {
+    body: { fullName: 'الاسم الأصلي', phone }, headers: { 'x-booking-phone': phone },
+  });
+  const deposit = await server.req('POST', `/api/bookings/${first.body.code}/deposit`, {
+    body: { method: 'instapay' }, headers: { 'x-booking-phone': phone, 'idempotency-key': 'rename-pay-0001' },
+  });
+  const paid = callback(deposit.body.payment);
+  await server.req('POST', '/api/payments/instapay/callback', { body: paid.body, headers: paid.headers });
+  const before = db.prepare('SELECT * FROM patients WHERE phone = ?').get(phone);
+  assert.equal(before.full_name, 'الاسم الأصلي');
+
+  const second = await server.req('POST', '/api/bookings', {
+    body: { service: 'consultation', date, time: '11:00', phone },
+    headers: { 'idempotency-key': 'rename-0002' },
+  });
+  await server.req('PATCH', `/api/bookings/${second.body.code}/details`, {
+    body: { fullName: 'اسم مختلف', phone }, headers: { 'x-booking-phone': phone },
+  });
+  const deposit2 = await server.req('POST', `/api/bookings/${second.body.code}/deposit`, {
+    body: { method: 'instapay' }, headers: { 'x-booking-phone': phone, 'idempotency-key': 'rename-pay-0002' },
+  });
+  const paid2 = callback(deposit2.body.payment);
+  await server.req('POST', '/api/payments/instapay/callback', { body: paid2.body, headers: paid2.headers });
+
+  const after = db.prepare('SELECT * FROM patients WHERE phone = ?').get(phone);
+  assert.equal(after.id, before.id, 'the second booking should join the same patient');
+  assert.equal(after.full_name, 'الاسم الأصلي', 'the stored patient name was overwritten');
+  // The booking itself still carries the name the patient typed.
+  const view = await server.req('GET', `/api/staff/bookings/${second.body.code}`, { cookie: (await login(server, 'admin@sinan.demo')).cookie });
+  assert.equal(view.body.patient.name, 'اسم مختلف');
+  await server.close();
+});

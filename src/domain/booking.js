@@ -109,8 +109,19 @@ function mergeContactIntoPatient(db, bookingId, now = Date.now()) {
   let patientId;
   if (existing) {
     patientId = existing.id;
-    if (booking.contact_name && existing.full_name !== booking.contact_name) {
-      db.prepare('UPDATE patients SET full_name = ?, updated_at = ? WHERE id = ?').run(booking.contact_name, now, patientId);
+    // The register's name is not overwritten from a booking contact.
+    //
+    // It used to be: anyone who knew a phone number could book with it, pay the deposit,
+    // and change the name on that person's existing patient record - the booking merged
+    // into the file and renamed it. The booking keeps its own `contact_name` (that is what
+    // the agenda and the booking page read), so a corrected spelling still shows on the
+    // appointment; the patient file only takes the name when it has none to lose.
+    const stored = String(existing.full_name || '').trim();
+    const incoming = String(booking.contact_name || '').trim();
+    if (incoming && (!stored || stored === 'مريض')) {
+      db.prepare('UPDATE patients SET full_name = ?, updated_at = ? WHERE id = ?').run(incoming, now, patientId);
+    } else if (incoming && stored !== incoming) {
+      addEvent(db, bookingId, 'booking.contact_name_differs', 'system', { storedName: stored }, now);
     }
   } else {
     patientId = db
