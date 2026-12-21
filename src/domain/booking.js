@@ -135,8 +135,15 @@ function createPlaceholderPatient(db, now) {
  * Step 2 of the flow: the patient picked a slot. Holds it for hold_minutes before any
  * personal details or payment exist.
  */
-/** Step 2: pick a slot and hold it. */
-function createHoldOnce(db, { serviceKey, date, time, ip = null, now = Date.now() }) {
+/**
+ * Step 2: pick a slot and hold it.
+ *
+ * The phone is part of the hold when the caller has it. It has to be: the booking code is
+ * shown in links, so the phone is the second factor that decides who may read or change
+ * the booking afterwards, and a booking that starts life without one cannot be handed to
+ * a caller later without handing it to whoever holds the code.
+ */
+function createHoldOnce(db, { serviceKey, date, time, ip = null, phone = null, now = Date.now() }) {
   const service = findService(db, serviceKey);
   const fields = {};
   if (!service) fields.service = 'الخدمة مش موجودة.';
@@ -191,6 +198,23 @@ function createHoldOnce(db, { serviceKey, date, time, ip = null, now = Date.now(
     }
   }
 
+  // One phone may hold only a couple of slots at once. The phone is on the booking from
+  // the moment the hold exists, so the cap is enforced here as well as at the details
+  // step: otherwise a caller could carpet the grid with holds and never give a phone.
+  if (phone) {
+    const activeForPhone = db
+      .prepare(
+        `SELECT count(*) AS c FROM bookings
+          WHERE contact_phone = ? AND status IN ('HELD','PENDING_DEPOSIT') AND hold_expires_at > ?`,
+      )
+      .get(phone, now).c;
+    if (activeForPhone >= config.maxActiveHoldsPerPhone) {
+      throw new AppError('CONFLICT', {
+        messageAr: 'فيه حجوزات مفتوحة كتير بنفس الرقم. كمّل حجز منهم الأول.',
+      });
+    }
+  }
+
   const run = db.transaction(() => {
     // Expired holds on these cells are released before the insert, so a dead hold never
     // blocks a live patient even when the sweeper has not run.
@@ -213,12 +237,12 @@ function createHoldOnce(db, { serviceKey, date, time, ip = null, now = Date.now(
       .prepare(
         `INSERT INTO bookings (code, patient_id, service_id, doctor_id, starts_at, ends_at,
            duration_minutes, status, price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at,
-           refund_anchor_at, refund_deadline_at, currency, created_ip)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?, ?, 'EGP', ?)`,
+           refund_anchor_at, refund_deadline_at, currency, created_ip, contact_phone)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?, ?, 'EGP', ?, ?)`,
       )
       .run(code, patientId, service.id, doctor.id, startsAt, endsAt, service.duration_minutes,
         service.price_piasters, deposit, holdExpiresAt, now, now, startsAt,
-        startsAt - settings.cancelWindowHours * 60 * 60 * 1000, ip);
+        startsAt - settings.cancelWindowHours * 60 * 60 * 1000, ip, phone);
     const bookingId = info.lastInsertRowid;
 
     const insertCell = db.prepare(

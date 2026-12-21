@@ -8,10 +8,15 @@ const {
   createHold,
   updateDetails,
   bookingPayload,
-  getBookingByCode,
   releaseExpiredHolds,
 } = require('../domain/booking');
+const { requireBookingAccess, accessPhone } = require('../domain/manage');
 
+/**
+ * What a caller who has proved it holds the booking (code + the phone on it) may see.
+ * The patient's name and phone are not in here: they are in the deposit payload, behind
+ * the same proof, and nothing else.
+ */
 function publicBooking(payload) {
   if (!payload) return null;
   return {
@@ -68,20 +73,29 @@ function parseDetails(body) {
 function bookingRoutes(db) {
   const router = express.Router();
   const holdLimiter = createLimiter({ name: 'create-booking', windowMs: 60_000, max: 20 });
+  // A wrong code and a wrong phone look the same; this limiter is what stops someone
+  // walking the code space through the endpoint anyway.
+  const accessLimiter = createLimiter({ name: 'booking-access', windowMs: 60_000, max: 60 });
 
   router.post('/api/bookings', holdLimiter, (req, res, next) => {
     try {
       const key = readKey(req);
+      // The phone is required here, not at the details step: it is the second factor for
+      // every later read or change of this booking, so it must exist from the first row.
+      const tel = phone((req.body || {}).phone, { field: 'phone' });
+      if (Object.keys(tel.errors).length) throw validation(tel.errors);
       const body = {
         service: req.body.service,
         date: req.body.date,
         time: req.body.time,
+        phone: tel.value,
       };
       const result = withIdempotency(db, { key, scope: 'create-booking', body }, () => {
         const booking = createHold(db, {
           serviceKey: body.service,
           date: body.date,
           time: body.time,
+          phone: body.phone,
           ip: req.ip,
         });
         return publicBooking(bookingPayload(db, booking.id));
@@ -93,21 +107,22 @@ function bookingRoutes(db) {
     }
   });
 
-  router.get('/api/bookings/:code', (req, res, next) => {
+  router.get('/api/bookings/:code', accessLimiter, (req, res, next) => {
     try {
-      releaseExpiredHolds(db);
-      const booking = getBookingByCode(db, req.params.code);
-      if (!booking) throw new AppError('NOT_FOUND');
+      const booking = requireBookingAccess(db, { code: req.params.code, phone: accessPhone(req) });
+      releaseExpiredHolds(db, Date.now(), { bookingId: booking.id });
       res.json(publicBooking(bookingPayload(db, booking.id)));
     } catch (err) {
       next(err);
     }
   });
 
-  router.patch('/api/bookings/:code/details', (req, res, next) => {
+  router.patch('/api/bookings/:code/details', accessLimiter, (req, res, next) => {
     try {
-      const booking = getBookingByCode(db, req.params.code);
-      if (!booking) throw new AppError('NOT_FOUND');
+      // The header carries the phone that proves access; the body carries the phone that
+      // should be on the booking from now on. They are the same on a first submission and
+      // can differ when a patient corrects a digit.
+      const booking = requireBookingAccess(db, { code: req.params.code, phone: accessPhone(req) });
       releaseExpiredHolds(db, Date.now(), { bookingId: booking.id });
       const details = parseDetails(req.body || {});
       const updated = updateDetails(db, { bookingId: booking.id, ...details });

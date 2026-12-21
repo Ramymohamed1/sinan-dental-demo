@@ -23,7 +23,7 @@ test('staff sign-in, wrong password, and CSRF on mutating requests', async () =>
 
   const date = openDate(db);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', date, time: '10:30' },
+    body: { service: 'consultation', date, time: '10:30', phone: '01000000001' },
     headers: { 'idempotency-key': 'staff-csrf-hold' },
   });
   const code = hold.body.code;
@@ -49,7 +49,7 @@ test('a doctor sees only their own day and cannot record money', async () => {
   // in the queue, and a doctor may not record money on it.
   const date = openDate(db, 4);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', date, time: '18:00' },
+    body: { service: 'root-canal', date, time: '18:00', phone: '01000000002' },
     headers: { 'idempotency-key': 'doctor-scope-hold-0001' },
   });
   assert.equal(hold.status, 201, JSON.stringify(hold.body));
@@ -86,7 +86,7 @@ test('manual payment needs a receipt number and a reason', async () => {
   const admin = await login(server, 'admin@sinan.demo');
   const date = openDate(db, 3);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'cleaning', date, time: '13:00' },
+    body: { service: 'cleaning', date, time: '13:00', phone: '01000000003' },
     headers: { 'idempotency-key': 'manual-validate' },
   });
   const response = await server.req('POST', `/api/staff/bookings/${hold.body.code}/manual-payment`, {
@@ -128,7 +128,7 @@ test('the agenda leaves held bookings out of the queue', async () => {
   const admin = await login(server, 'admin@sinan.demo');
   const date = openDate(db, 2);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', date, time: '17:00' },
+    body: { service: 'consultation', date, time: '17:00', phone: '01000000004' },
     headers: { 'idempotency-key': 'held-not-in-queue' },
   });
   const agenda = await server.req('GET', `/api/staff/agenda?date=${date}`, { cookie: admin.cookie });

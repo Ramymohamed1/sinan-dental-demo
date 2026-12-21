@@ -8,7 +8,7 @@ test('a hold claims the slot and a second hold on it is refused with alternative
   const { db } = freshDb();
   const server = await startServer(db);
   const date = openDate(db);
-  const body = { service: 'root-canal', date, time: '14:00' };
+  const body = { service: 'root-canal', date, time: '14:00', phone: '01000000001' };
 
   const first = await server.req('POST', '/api/bookings', { body, headers: { 'idempotency-key': 'hold-a-0001' } });
   assert.equal(first.status, 201);
@@ -34,7 +34,7 @@ test('replaying the same Idempotency-Key returns the same booking, not a second 
   const { db } = freshDb();
   const server = await startServer(db);
   const date = openDate(db);
-  const body = { service: 'consultation', date, time: '11:00' };
+  const body = { service: 'consultation', date, time: '11:00', phone: '01000000001' };
   const first = await server.req('POST', '/api/bookings', { body, headers: { 'idempotency-key': 'same-key-0001' } });
   const second = await server.req('POST', '/api/bookings', { body, headers: { 'idempotency-key': 'same-key-0001' } });
   assert.equal(first.body.code, second.body.code);

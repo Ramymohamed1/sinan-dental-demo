@@ -44,11 +44,18 @@ paths:
           application/json:
             schema:
               type: object
-              required: [service, date, time]
+              required: [service, date, time, phone]
               properties:
                 service: { type: string }
                 date: { type: string, format: date }
                 time: { type: string, example: '16:30' }
+                phone:
+                  type: string
+                  example: '01012345678'
+                  description: >
+                    The phone on the booking. Required: it is the second factor for every
+                    later read or change of this booking, so the booking carries it from the
+                    moment the hold exists. Normalised to the local 01XXXXXXXXX form.
       responses:
         '201': { description: The held booking }
         '409': { $ref: '#/components/responses/SlotTaken' }
@@ -56,16 +63,26 @@ paths:
   /api/bookings/{code}:
     get:
       summary: Public state of a booking
+      description: >
+        Requires the booking code and the phone on the booking. A wrong code, a wrong phone
+        and a missing phone all answer the same 404 with the same body, so the response
+        never confirms that a code exists.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/BookingPhone' }
       responses:
         '200': { description: Booking }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/bookings/{code}/details:
     patch:
       summary: Patient details and intake
+      description: >
+        The header proves access with the phone currently on the booking; body.phone is the
+        number the booking keeps from now on, so a patient who mistyped a digit can correct
+        it. Only the header phone can open the booking afterwards.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/BookingPhone' }
       requestBody:
         required: true
         content:
@@ -88,6 +105,7 @@ paths:
                     pregnant: { type: boolean }
       responses:
         '200': { description: Updated booking }
+        '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/HoldExpired' }
         '422': { $ref: '#/components/responses/Validation' }
   /api/bookings/{code}/deposit:
@@ -95,6 +113,7 @@ paths:
       summary: Start the deposit (extends the hold once)
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/BookingPhone' }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8 } }
       requestBody:
         required: true
@@ -113,8 +132,10 @@ paths:
       summary: Booking plus deposit state
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/BookingPhone' }
       responses:
         '200': { description: Booking with deposit view }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/payments/{providerRef}:
     get:
       summary: Payment status for polling
@@ -220,6 +241,16 @@ paths:
       responses:
         '200': { description: Patient file }
 components:
+  parameters:
+    BookingPhone:
+      name: X-Booking-Phone
+      in: header
+      required: true
+      description: >
+        The phone number on the booking, the second factor next to the code. A GET may also
+        pass it as ?phone=. Any mismatch, and any request without it, answers 404 NOT_FOUND
+        with the same body as an unknown code.
+      schema: { type: string, example: '01012345678' }
   responses:
     Validation:
       description: VALIDATION

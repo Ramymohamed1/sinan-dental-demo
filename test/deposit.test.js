@@ -6,17 +6,18 @@ const { releaseExpiredHolds, getBooking, getBookingByCode } = require('../src/do
 
 async function bookAndPay(server, { date, time = '15:00', service = 'root-canal', key = 'k1' }) {
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service, date, time },
+    body: { service, date, time, phone: '01555555555' },
     headers: { 'idempotency-key': `hold-${key}-0000001` },
   });
   assert.equal(hold.status, 201, JSON.stringify(hold.body));
   const code = hold.body.code;
   await server.req('PATCH', `/api/bookings/${code}/details`, {
     body: { fullName: 'مريم فؤاد', phone: '01555555555' },
+    headers: { 'x-booking-phone': '01555555555' },
   });
   const deposit = await server.req('POST', `/api/bookings/${code}/deposit`, {
     body: { method: 'instapay' },
-    headers: { 'idempotency-key': `pay-${key}-0000001` },
+    headers: { 'idempotency-key': `pay-${key}-0000001`, 'x-booking-phone': '01555555555' },
   });
   assert.equal(deposit.status, 201, JSON.stringify(deposit.body));
   return { code, deposit: deposit.body };
@@ -54,7 +55,7 @@ test('a verified webhook confirms the booking and a replay changes nothing', asy
 
   assert.equal(db.prepare("SELECT count(*) AS c FROM booking_events WHERE type = 'payment.paid'").get().c, 1);
 
-  const view = await server.req('GET', `/api/bookings/${code}/deposit`);
+  const view = await server.req('GET', `/api/bookings/${code}/deposit`, { headers: { 'x-booking-phone': '01555555555' } });
   assert.equal(view.body.status, 'CONFIRMED');
   assert.equal(view.body.deposit.state, 'confirmed');
   await server.close();
@@ -72,7 +73,7 @@ test('a bad signature is refused and a redirect never confirms', async () => {
   });
   assert.equal(bad.status, 403);
 
-  const pending = await server.req('GET', `/api/bookings/${code}/deposit`);
+  const pending = await server.req('GET', `/api/bookings/${code}/deposit`, { headers: { 'x-booking-phone': '01555555555' } });
   assert.equal(pending.body.status, 'PENDING_DEPOSIT');
   assert.equal(pending.body.deposit.state, 'pending');
   await server.close();
@@ -91,7 +92,7 @@ test('an unpaid hold expires, frees the slot and keeps the patient record', asyn
   assert.equal(getBooking(db, booking.id).status, 'EXPIRED');
   assert.equal(db.prepare("SELECT count(*) AS c FROM booking_slots WHERE booking_id = ? AND state IN ('held','confirmed')").get(booking.id).c, 0);
 
-  const view = await server.req('GET', `/api/bookings/${code}/deposit`);
+  const view = await server.req('GET', `/api/bookings/${code}/deposit`, { headers: { 'x-booking-phone': '01555555555' } });
   assert.equal(view.body.deposit.state, 'expired');
   // The contact lived on the booking, not on the patient register: the provisional
   // patient row is gone and nothing was ever attached to a real person.
@@ -99,7 +100,7 @@ test('an unpaid hold expires, frees the slot and keeps the patient record', asyn
   assert.equal(db.prepare('SELECT count(*) AS c FROM patients WHERE phone = ?').get('01555555555').c, 0);
 
   const again = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', date, time: '10:00' },
+    body: { service: 'root-canal', date, time: '10:00', phone: '01033334444' },
     headers: { 'idempotency-key': 'rebook-after-expiry' },
   });
   assert.equal(again.status, 201);
@@ -137,7 +138,7 @@ test('paid after expiry: the deposit is refunded when someone else took the slot
   releaseExpiredHolds(db);
 
   const other = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', date, time: '11:00' },
+    body: { service: 'root-canal', date, time: '11:00', phone: '01055556666' },
     headers: { 'idempotency-key': 'other-takes-slot' },
   });
   assert.equal(other.status, 201);
@@ -168,7 +169,7 @@ test('a failed payment is reported as failed with no money taken', async () => {
   });
   assert.equal(failed.status, 200);
   assert.equal(failed.body.outcome, 'failed');
-  const view = await server.req('GET', `/api/bookings/${code}/deposit`);
+  const view = await server.req('GET', `/api/bookings/${code}/deposit`, { headers: { 'x-booking-phone': '01555555555' } });
   assert.equal(view.body.deposit.state, 'failed');
   assert.equal(view.body.status, 'PENDING_DEPOSIT');
   await server.close();

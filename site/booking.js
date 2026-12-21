@@ -330,10 +330,10 @@
     if (!S.service || !S.day || !S.slot) { showError({ message: 'اختار الخدمة والميعاد الأول.' }); return; }
 
     S.busy = true; paint();
-    var key = API.uid();
-    API.hold({ service: S.service.slug, date: S.day.iso, time: S.slot, key: key })
+    var key = API.uid(), phone = tel.replace(/\s|-/g, '');
+    API.hold({ service: S.service.slug, date: S.day.iso, time: S.slot, phone: phone, key: key })
       .then(function (b) {
-        return API.details(b.code, { fullName: name.trim(), phone: tel.replace(/\s|-/g, ''), notes: note.trim() })
+        return API.details(b.code, { fullName: name.trim(), phone: phone, accessPhone: phone, notes: note.trim() })
           .then(function () { return b; });
       })
       .then(function (b) { w.location.href = API.patientUrl(b.code); })
