@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Seeds the demo clinic from src/db/seed-data.json, which was extracted from the
- * built front end (twelve treatments, nine doctors, two branches, four bookable
+ * built front end (twelve treatments, nine doctors, four bookable
  * services) rather than invented here.
  *
  * Everything seeded is fictional demo data.
@@ -24,8 +24,7 @@ const TABLES = [
   'idempotency_keys', 'audit_log', 'tooth_chart', 'patient_intake', 'manage_sessions',
   'staff_sessions', 'booking_events', 'refunds', 'payments', 'booking_slots', 'bookings',
   'patients', 'service_doctors', 'services', 'treatment_prices', 'treatments',
-  'doctor_time_off', 'doctor_hours', 'doctor_branches', 'doctors', 'branch_hours',
-  'branches', 'staff', 'settings',
+  'doctor_time_off', 'doctor_hours', 'doctors', 'clinic_hours', 'clinic', 'staff', 'settings',
 ];
 
 function wipe(db) {
@@ -46,19 +45,19 @@ function seed(db, { staffPassword } = {}) {
 
   const insert = {
     setting: db.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)'),
-    branch: db.prepare(`INSERT INTO branches
-      (slug, name_ar, address_ar, landmark_ar, floor_note_ar, phone, is_primary, last_appointment_local)
-      VALUES (@slug, @name_ar, @address_ar, @landmark_ar, @floor_note_ar, @phone, @is_primary, @last_appointment_local)`),
-    branchHours: db.prepare(`INSERT INTO branch_hours (branch_id, weekday, is_closed, opens_local, closes_local)
-      VALUES (?, ?, ?, ?, ?)`),
+    clinic: db.prepare(`INSERT INTO clinic
+      (id, name_ar, tagline_ar, address_ar, landmark_ar, floor_note_ar, phone, last_appointment_local, timezone)
+      VALUES (1, @name_ar, @tagline_ar, @address_ar, @landmark_ar, @floor_note_ar, @phone,
+        @last_appointment_local, @timezone)`),
+    clinicHours: db.prepare(`INSERT INTO clinic_hours (weekday, is_closed, opens_local, closes_local)
+      VALUES (?, ?, ?, ?)`),
     doctor: db.prepare(`INSERT INTO doctors (slug, name_ar, specialty_ar, note_ar, years_experience, sort)
       VALUES (@slug, @name_ar, @specialty_ar, @note_ar, @years_experience, @sort)`),
-    doctorBranch: db.prepare('INSERT INTO doctor_branches (doctor_id, branch_id) VALUES (?, ?)'),
     treatment: db.prepare(`INSERT INTO treatments
       (slug, category_ar, title_ar, summary_ar, for_whom_ar, price_from_piasters, price_unit_ar,
-       time_text_ar, branch_note_ar, includes_json, sort)
+       time_text_ar, location_note_ar, includes_json, sort)
       VALUES (@slug, @category_ar, @title_ar, @summary_ar, @for_whom_ar, @price_from_piasters,
-       @price_unit_ar, @time_text_ar, @branch_note_ar, @includes_json, @sort)`),
+       @price_unit_ar, @time_text_ar, @location_note_ar, @includes_json, @sort)`),
     treatmentPrice: db.prepare(`INSERT INTO treatment_prices (treatment_id, name_ar, note_ar, price_piasters, sort)
       VALUES (?, ?, ?, ?, ?)`),
     service: db.prepare(`INSERT INTO services
@@ -69,9 +68,9 @@ function seed(db, { staffPassword } = {}) {
       VALUES (?, ?, ?, ?, ?, ?)`),
     patient: db.prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)'),
     booking: db.prepare(`INSERT INTO bookings
-      (code, patient_id, service_id, doctor_id, branch_id, starts_at, ends_at, duration_minutes, status,
+      (code, patient_id, service_id, doctor_id, starts_at, ends_at, duration_minutes, status,
        price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at, cancelled_at, cancelled_by)
-      VALUES (@code, @patient_id, @service_id, @doctor_id, @branch_id, @starts_at, @ends_at, @duration_minutes,
+      VALUES (@code, @patient_id, @service_id, @doctor_id, @starts_at, @ends_at, @duration_minutes,
        @status, @price_piasters, @deposit_piasters, @hold_expires_at, @created_at, @updated_at, @cancelled_at,
        @cancelled_by)`),
     cell: db.prepare('INSERT INTO booking_slots (booking_id, doctor_id, cell_start, state) VALUES (?, ?, ?, ?)'),
@@ -97,20 +96,14 @@ function seed(db, { staffPassword } = {}) {
 
     for (const [key, value] of Object.entries(data.settings)) insert.setting.run(key, String(value), now);
 
-    const branchIds = {};
-    for (const branch of data.branches) {
-      const info = insert.branch.run({ ...branch, is_primary: branch.is_primary ? 1 : 0 });
-      branchIds[branch.slug] = info.lastInsertRowid;
-      for (const h of branch.hours) {
-        insert.branchHours.run(branchIds[branch.slug], h.weekday, h.is_closed ? 1 : 0, h.opens_local, h.closes_local);
-      }
+    insert.clinic.run(data.clinic);
+    for (const h of data.clinic.hours) {
+      insert.clinicHours.run(h.weekday, h.is_closed ? 1 : 0, h.opens_local, h.closes_local);
     }
 
     const doctorIds = {};
     for (const doctor of data.doctors) {
-      const info = insert.doctor.run(doctor);
-      doctorIds[doctor.slug] = info.lastInsertRowid;
-      for (const slug of doctor.branches) insert.doctorBranch.run(doctorIds[doctor.slug], branchIds[slug]);
+      doctorIds[doctor.slug] = insert.doctor.run(doctor).lastInsertRowid;
     }
 
     const treatmentIds = {};
@@ -178,23 +171,19 @@ function seed(db, { staffPassword } = {}) {
       const service = data.services.find((s) => s.slug === spec.service);
       const doctorSlug = service.doctors[0];
       const doctorId = doctorIds[doctorSlug];
-      const branchSlug = data.doctors.find((d) => d.slug === doctorSlug).branches[0];
-      const branchId = branchIds[branchSlug];
 
-      // Find the first open day at or after the requested offset for this branch.
+      // Find the first open day at or after the requested offset.
       let dateStr = addDays(todayStr(tz), spec.days_ahead);
       let hoursRow = null;
       for (let i = 0; i < 10; i += 1) {
-        const row = db
-          .prepare('SELECT * FROM branch_hours WHERE branch_id = ? AND weekday = ?')
-          .get(branchId, weekdayOfDateStr(dateStr));
+        const row = db.prepare('SELECT * FROM clinic_hours WHERE weekday = ?').get(weekdayOfDateStr(dateStr));
         if (row && !row.is_closed) {
           hoursRow = row;
           break;
         }
         dateStr = addDays(dateStr, 1);
       }
-      if (!hoursRow) throw new Error(`no open day for branch ${branchSlug}`);
+      if (!hoursRow) throw new Error('no open day for the clinic');
 
       const startsAt = localToUtc(dateStr, spec.time, tz);
       const endsAt = startsAt + service.duration_minutes * 60 * 1000;
@@ -211,7 +200,6 @@ function seed(db, { staffPassword } = {}) {
         patient_id: patientIds[spec.patient],
         service_id: serviceIds[spec.service],
         doctor_id: doctorId,
-        branch_id: branchId,
         starts_at: startsAt,
         ends_at: endsAt,
         duration_minutes: service.duration_minutes,
@@ -288,7 +276,7 @@ function seed(db, { staffPassword } = {}) {
     password,
     generatedPassword: generated,
     counts: {
-      branches: data.branches.length,
+      clinic: 1,
       doctors: data.doctors.length,
       treatments: data.treatments.length,
       services: data.services.length,

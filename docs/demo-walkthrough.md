@@ -12,10 +12,10 @@ npm start              # http://localhost:3000
 
 ```bash
 curl -s http://localhost:3000/api/catalog | jq '.services[] | {slug, pricePiasters, depositPiasters}'
-curl -s "http://localhost:3000/api/availability?branch=gomhoria&service=root-canal&date=$(date -d '+4 day' +%F)" | jq '.slots[0:4]'
+curl -s "http://localhost:3000/api/availability?service=root-canal&date=$(date -d '+4 day' +%F)" | jq '.slots[0:4]'
 curl -s -X POST http://localhost:3000/api/bookings \
   -H 'content-type: application/json' -H 'Idempotency-Key: walkthrough-0001' \
-  -d '{"service":"root-canal","branch":"gomhoria","date":"YYYY-MM-DD","time":"10:00"}' | jq '{code,status,depositPiasters,holdRemainingMinutes}'
+  -d '{"service":"root-canal","date":"YYYY-MM-DD","time":"10:00"}' | jq '{code,status,depositPiasters,holdRemainingMinutes}'
 ```
 
 The booking is `HELD`: the slot is claimed before any details or money exist. Repeat the

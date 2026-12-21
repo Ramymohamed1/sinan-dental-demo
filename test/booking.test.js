@@ -8,7 +8,7 @@ test('a hold claims the slot and a second hold on it is refused with alternative
   const { db } = freshDb();
   const server = await startServer(db);
   const date = openDate(db);
-  const body = { service: 'root-canal', branch: 'gomhoria', date, time: '14:00' };
+  const body = { service: 'root-canal', date, time: '14:00' };
 
   const first = await server.req('POST', '/api/bookings', { body, headers: { 'idempotency-key': 'hold-a-0001' } });
   assert.equal(first.status, 201);
@@ -34,7 +34,7 @@ test('replaying the same Idempotency-Key returns the same booking, not a second 
   const { db } = freshDb();
   const server = await startServer(db);
   const date = openDate(db);
-  const body = { service: 'consultation', branch: 'gomhoria', date, time: '11:00' };
+  const body = { service: 'consultation', date, time: '11:00' };
   const first = await server.req('POST', '/api/bookings', { body, headers: { 'idempotency-key': 'same-key-0001' } });
   const second = await server.req('POST', '/api/bookings', { body, headers: { 'idempotency-key': 'same-key-0001' } });
   assert.equal(first.body.code, second.body.code);
@@ -49,7 +49,7 @@ test('the missing Idempotency-Key is a validation error, not a booking', async (
   const server = await startServer(db);
   const date = openDate(db);
   const response = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', branch: 'gomhoria', date, time: '11:30' },
+    body: { service: 'consultation', date, time: '11:30' },
   });
   assert.equal(response.status, 422);
   assert.equal(response.body.code, 'VALIDATION');
@@ -59,7 +59,7 @@ test('the missing Idempotency-Key is a validation error, not a booking', async (
 test('details replace the placeholder patient and normalise Arabic-Indic digits', () => {
   const { db } = freshDb();
   const date = openDate(db);
-  const booking = createHold(db, { serviceKey: 'consultation', branchKey: 'gomhoria', date, time: '12:00' });
+  const booking = createHold(db, { serviceKey: 'consultation', date, time: '12:00' });
   const placeholder = db.prepare('SELECT * FROM patients WHERE id = ?').get(booking.patient_id);
   assert.ok(placeholder.phone.startsWith('pending:'));
 
@@ -74,10 +74,10 @@ test('details replace the placeholder patient and normalise Arabic-Indic digits'
 
 test('cancel outside the window refunds automatically, inside it forfeits', () => {
   const { db } = freshDb();
-  const date = openDate(db, 'gomhoria', 5);
+  const date = openDate(db, 5);
 
   // Outside the 24h window: paid, then cancelled by the patient.
-  const far = createHold(db, { serviceKey: 'root-canal', branchKey: 'gomhoria', date, time: '10:00' });
+  const far = createHold(db, { serviceKey: 'root-canal', date, time: '10:00' });
   const farStart = getBooking(db, far.id).starts_at;
   db.prepare("UPDATE payments SET status = 'PAID' WHERE booking_id = ?").run(-1); // no payment yet, add one
   db.prepare(
@@ -91,7 +91,7 @@ test('cancel outside the window refunds automatically, inside it forfeits', () =
   assert.equal(db.prepare('SELECT status FROM payments WHERE booking_id = ?').get(far.id).status, 'REFUNDED');
 
   // Inside the window: forfeit, no refund row.
-  const near = createHold(db, { serviceKey: 'root-canal', branchKey: 'gomhoria', date, time: '10:00' });
+  const near = createHold(db, { serviceKey: 'root-canal', date, time: '10:00' });
   const nearStart = getBooking(db, near.id).starts_at;
   db.prepare(
     "INSERT INTO payments (booking_id, provider, method, amount_piasters, status, provider_ref, idempotency_key, created_at, updated_at, paid_at) VALUES (?, 'instapay','instapay',?, 'PAID', ?, ?, ?, ?, ?)",
@@ -105,8 +105,8 @@ test('cancel outside the window refunds automatically, inside it forfeits', () =
 
 test('a clinic-side cancellation always refunds, even inside the window', () => {
   const { db } = freshDb();
-  const date = openDate(db, 'gomhoria', 6);
-  const booking = createHold(db, { serviceKey: 'root-canal', branchKey: 'gomhoria', date, time: '10:00' });
+  const date = openDate(db, 6);
+  const booking = createHold(db, { serviceKey: 'root-canal', date, time: '10:00' });
   const start = getBooking(db, booking.id).starts_at;
   db.prepare(
     "INSERT INTO payments (booking_id, provider, method, amount_piasters, status, provider_ref, idempotency_key, created_at, updated_at, paid_at) VALUES (?, 'instapay','instapay',?, 'PAID', ?, ?, ?, ?, ?)",

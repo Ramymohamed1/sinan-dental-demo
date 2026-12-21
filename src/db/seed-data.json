@@ -2,8 +2,56 @@
  "clinic": {
   "name_ar": "سنان",
   "tagline_ar": "عيادة أسنان · المنصورة",
+  "address_ar": "شارع الجمهورية، فوق صيدلية النور",
+  "landmark_ar": "أمام مسجد النور، على بعد دقيقتين من ميدان الشناوي",
+  "floor_note_ar": "الدور التاني، فيه أسانسير · فيها الأشعة والمعمل.",
   "phone": "050 000 0000",
-  "founded": 2014
+  "last_appointment_local": "20:30",
+  "timezone": "Africa/Cairo",
+  "hours": [
+   {
+    "weekday": 6,
+    "is_closed": false,
+    "opens_local": "10:00",
+    "closes_local": "21:00"
+   },
+   {
+    "weekday": 0,
+    "is_closed": false,
+    "opens_local": "10:00",
+    "closes_local": "21:00"
+   },
+   {
+    "weekday": 1,
+    "is_closed": false,
+    "opens_local": "10:00",
+    "closes_local": "21:00"
+   },
+   {
+    "weekday": 2,
+    "is_closed": false,
+    "opens_local": "10:00",
+    "closes_local": "21:00"
+   },
+   {
+    "weekday": 3,
+    "is_closed": false,
+    "opens_local": "10:00",
+    "closes_local": "21:00"
+   },
+   {
+    "weekday": 4,
+    "is_closed": false,
+    "opens_local": "10:00",
+    "closes_local": "21:00"
+   },
+   {
+    "weekday": 5,
+    "is_closed": false,
+    "opens_local": "16:00",
+    "closes_local": "21:00"
+   }
+  ]
  },
  "settings": {
   "clinic_name_ar": "سنان",
@@ -18,116 +66,6 @@
   "policy_text_ar": "الإيداع بيترجع كامل لو ألغيت قبل الميعاد بأكتر من ٢٤ ساعة.\nالإلغاء في آخر ٢٤ ساعة أو عدم الحضور بيتحسب الإيداع.",
   "demo_verify_code": "1234"
  },
- "branches": [
-  {
-   "slug": "gomhoria",
-   "name_ar": "فرع الجمهورية",
-   "address_ar": "شارع الجمهورية، فوق صيدلية النور",
-   "landmark_ar": "أمام مسجد النور، على بعد دقيقتين من ميدان الشناوي",
-   "floor_note_ar": "الدور التاني، فيه أسانسير · الفرع الرئيسي، وفيه الأشعة والمعمل.",
-   "phone": "050 000 0000",
-   "is_primary": true,
-   "last_appointment_local": "20:30",
-   "hours": [
-    {
-     "weekday": 6,
-     "is_closed": false,
-     "opens_local": "10:00",
-     "closes_local": "21:00"
-    },
-    {
-     "weekday": 0,
-     "is_closed": false,
-     "opens_local": "10:00",
-     "closes_local": "21:00"
-    },
-    {
-     "weekday": 1,
-     "is_closed": false,
-     "opens_local": "10:00",
-     "closes_local": "21:00"
-    },
-    {
-     "weekday": 2,
-     "is_closed": false,
-     "opens_local": "10:00",
-     "closes_local": "21:00"
-    },
-    {
-     "weekday": 3,
-     "is_closed": false,
-     "opens_local": "10:00",
-     "closes_local": "21:00"
-    },
-    {
-     "weekday": 4,
-     "is_closed": false,
-     "opens_local": "10:00",
-     "closes_local": "21:00"
-    },
-    {
-     "weekday": 5,
-     "is_closed": false,
-     "opens_local": "16:00",
-     "closes_local": "21:00"
-    }
-   ]
-  },
-  {
-   "slug": "geish",
-   "name_ar": "فرع الجيش",
-   "address_ar": "شارع الجيش، برج المحكمة، الدور الرابع",
-   "landmark_ar": "فوق معمل المختبر، قبل حديقة الأطفال بجارين",
-   "floor_note_ar": "الدور الرابع، الأسانسير على يمين المدخل · فرع المساء، مخصص للتقويم والتجميل.",
-   "phone": "050 000 0001",
-   "is_primary": false,
-   "last_appointment_local": "20:30",
-   "hours": [
-    {
-     "weekday": 6,
-     "is_closed": false,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    },
-    {
-     "weekday": 0,
-     "is_closed": false,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    },
-    {
-     "weekday": 1,
-     "is_closed": false,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    },
-    {
-     "weekday": 2,
-     "is_closed": false,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    },
-    {
-     "weekday": 3,
-     "is_closed": false,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    },
-    {
-     "weekday": 4,
-     "is_closed": false,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    },
-    {
-     "weekday": 5,
-     "is_closed": true,
-     "opens_local": "12:00",
-     "closes_local": "22:00"
-    }
-   ]
-  }
- ],
  "doctors": [
   {
    "slug": "tarik-fathy",
@@ -135,9 +73,6 @@
    "specialty_ar": "زراعة الأسنان وجراحة الفم",
    "note_ar": "مؤسس العيادة · 14 سنة",
    "years_experience": 14,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 0
   },
   {
@@ -146,9 +81,6 @@
    "specialty_ar": "تقويم الأسنان",
    "note_ar": "تقويم معدني وشفاف · 11 سنة",
    "years_experience": 11,
-   "branches": [
-    "geish"
-   ],
    "sort": 1
   },
   {
@@ -157,9 +89,6 @@
    "specialty_ar": "حشو وعلاج العصب",
    "note_ar": "علاج عصب تحت الميكروسكوب · 9 سنين",
    "years_experience": 9,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 2
   },
   {
@@ -168,9 +97,6 @@
    "specialty_ar": "تجميل وتيجان",
    "note_ar": "فينير وهوليود سمايل · 10 سنين",
    "years_experience": 10,
-   "branches": [
-    "geish"
-   ],
    "sort": 3
   },
   {
@@ -179,9 +105,6 @@
    "specialty_ar": "علاج اللثة",
    "note_ar": "لثة وجراحة لثة · 8 سنين",
    "years_experience": 8,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 4
   },
   {
@@ -190,9 +113,6 @@
    "specialty_ar": "جراحة وخلع",
    "note_ar": "ضروس العقل والحالات الجراحية · 12 سنة",
    "years_experience": 12,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 5
   },
   {
@@ -201,9 +121,6 @@
    "specialty_ar": "تركيبات",
    "note_ar": "زيركون وإيماكس · 7 سنين",
    "years_experience": 7,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 6
   },
   {
@@ -212,9 +129,6 @@
    "specialty_ar": "أسنان أطفال",
    "note_ar": "أطفال من 3 سنين · 9 سنين",
    "years_experience": 3,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 7
   },
   {
@@ -223,9 +137,6 @@
    "specialty_ar": "تشخيص وأشعة",
    "note_ar": "أشعة مقطعية وخطط علاج · 6 سنين",
    "years_experience": 6,
-   "branches": [
-    "gomhoria"
-   ],
    "sort": 8
   }
  ],
@@ -239,7 +150,6 @@
    "price_from_piasters": 1200000,
    "price_unit_ar": "للزرعة",
    "time_text_ar": "الجراحة ساعة، والعضم بياخد من 3 لـ 6 شهور قبل التاج.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "أشعة مقطعية وتخطيط قبل الزراعة",
     "الزرعة والجراحة والمتابعة 3 شهور",
@@ -267,7 +177,8 @@
      "price_piasters": 25000000
     }
    ],
-   "sort": 0
+   "sort": 0,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "veneer",
@@ -278,7 +189,6 @@
    "price_from_piasters": 550000,
    "price_unit_ar": "للسن",
    "time_text_ar": "جلستين على أسبوع، والمعمل بياخد 5 أيام.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "تصوير وتجربة على صورتك قبل أي برد",
     "البرد والتلزيق",
@@ -301,7 +211,8 @@
      "price_piasters": 250000
     }
    ],
-   "sort": 1
+   "sort": 1,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "hollywood-smile",
@@ -312,7 +223,6 @@
    "price_from_piasters": 4500000,
    "price_unit_ar": "للابتسامة",
    "time_text_ar": "3 جلسات على أسبوعين.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "تصوير وتحليل الوش والضحكة",
     "تجربة على صورتك وموافقتك قبل البرد",
@@ -335,7 +245,8 @@
      "price_piasters": 300000
     }
    ],
-   "sort": 2
+   "sort": 2,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "whitening",
@@ -346,7 +257,6 @@
    "price_from_piasters": 300000,
    "price_unit_ar": "للجلسة",
    "time_text_ar": "جلسة واحدة 60 دقيقة.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "تنظيف الجير قبل الجلسة",
     "الجل والمادة",
@@ -369,7 +279,8 @@
      "price_piasters": 60000
     }
    ],
-   "sort": 3
+   "sort": 3,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "clear-ortho",
@@ -380,7 +291,6 @@
    "price_from_piasters": 140000,
    "price_unit_ar": "للشهر",
    "time_text_ar": "من 12 لـ 18 شهر على حسب الحالة.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "أشعة وتحليل ومحاكاة الحركة",
     "كل الأطقم والمتابعة الشهرية",
@@ -408,7 +318,8 @@
      "price_piasters": 100000
     }
    ],
-   "sort": 4
+   "sort": 4,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "root-canal",
@@ -419,7 +330,6 @@
    "price_from_piasters": 90000,
    "price_unit_ar": "للجلسة",
    "time_text_ar": "جلسة أو اتنين، حسب عدد القنوات.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "أشعة قبل وبعد",
     "تنظيف القنوات وحشوها",
@@ -442,7 +352,8 @@
      "price_piasters": 70000
     }
    ],
-   "sort": 5
+   "sort": 5,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "crown",
@@ -453,7 +364,6 @@
    "price_from_piasters": 450000,
    "price_unit_ar": "للسن",
    "time_text_ar": "جلستين على 5 أيام.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "برد السن وأخذ المقاس",
     "التجربة قبل التثبيت",
@@ -471,7 +381,8 @@
      "price_piasters": 550000
     }
    ],
-   "sort": 6
+   "sort": 6,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "dentures",
@@ -482,7 +393,6 @@
    "price_from_piasters": 800000,
    "price_unit_ar": "للطقم",
    "time_text_ar": "4 جلسات على 3 أسابيع.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "مقاسات وتجربة أكثر من مرة",
     "تعديل بعد التسليم",
@@ -505,7 +415,8 @@
      "price_piasters": 6000000
     }
    ],
-   "sort": 7
+   "sort": 7,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "kids",
@@ -516,7 +427,6 @@
    "price_from_piasters": 15000,
    "price_unit_ar": "للكشف",
    "time_text_ar": "جلسة 30 دقيقة.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "شرح للطفل قبل أي حاجة",
     "أشعة لو محتاجة",
@@ -544,7 +454,8 @@
      "price_piasters": 40000
     }
    ],
-   "sort": 8
+   "sort": 8,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "wisdom",
@@ -555,7 +466,6 @@
    "price_from_piasters": 150000,
    "price_unit_ar": "للضرس",
    "time_text_ar": "من 20 لـ 45 دقيقة.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "أشعة قبل الخلع",
     "الجراحة والخياطة",
@@ -578,7 +488,8 @@
      "price_piasters": 250000
     }
    ],
-   "sort": 9
+   "sort": 9,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "gum",
@@ -589,7 +500,6 @@
    "price_from_piasters": 120000,
    "price_unit_ar": "للجلسة",
    "time_text_ar": "جلستين أو أربعة، حسب عدد الجيوب.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "قياس الجيوب",
     "تنظيف عميق وتلميع",
@@ -612,7 +522,8 @@
      "price_piasters": 300000
     }
    ],
-   "sort": 10
+   "sort": 10,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   },
   {
    "slug": "cleaning",
@@ -623,7 +534,6 @@
    "price_from_piasters": 60000,
    "price_unit_ar": "للجلسة",
    "time_text_ar": "جلسة 40 دقيقة.",
-   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
    "includes": [
     "إزالة الجير فوق وتحت اللثة",
     "تلميع",
@@ -646,7 +556,8 @@
      "price_piasters": 30000
     }
    ],
-   "sort": 11
+   "sort": 11,
+   "location_note_ar": "في العيادة فيه الأشعة والمعمل، والتركيبات بتتعمل عند معمل خارجي."
   }
  ],
  "services": [

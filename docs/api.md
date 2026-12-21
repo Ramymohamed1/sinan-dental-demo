@@ -16,7 +16,7 @@ Every error uses one envelope:
 | `VALIDATION` | 422 | a field is missing or malformed; `fields` names them |
 | `SLOT_TAKEN` | 409 | the slot went while the patient was deciding; `alternatives` has three |
 | `HOLD_EXPIRED` | 410 | the hold ran out; pick a new time |
-| `NO_AVAILABILITY` | 409 | branch closed, or the time is outside the grid |
+| `NO_AVAILABILITY` | 409 | the clinic is closed that day, or the time is off its grid |
 | `PAYMENT_FAILED` | 402 | provider declined, no money taken |
 | `PAYMENT_PENDING` | 409 | a payment is in flight; do not retry |
 | `PROVIDER_UNAVAILABLE` | 503 | method not enabled |
@@ -29,15 +29,16 @@ Every error uses one envelope:
 
 ## Public
 
-`GET /api/catalog` — clinic, policy text, deposit settings, payment methods, branches
-with per-weekday hours, the four bookable services with their deposit, doctors,
-treatments with price lines.
+`GET /api/catalog` — the clinic (name, address, landmark, phone, last appointment and its
+seven weekday hour rows), policy text, deposit settings, payment methods, the four
+bookable services with their deposit, doctors, treatments with price lines. There is no
+branch collection: the clinic is the location.
 
-`GET /api/availability?branch=gomhoria&service=root-canal&date=2026-12-26` — the day's
-grid. Each slot: `start`, `startUtc`, `state` (`available` | `booked` | `closed`),
+`GET /api/availability?service=root-canal&date=2026-12-26` — the clinic's grid for that
+day. Each slot: `start`, `startUtc`, `state` (`available` | `booked` | `closed`),
 `doctorId`.
 
-`GET /api/availability/days?branch=&service=&from=&days=7` — day strip with
+`GET /api/availability/days?service=&from=&days=7` — day strip with
 `isOpen`, `opens`, `closes`, `availableCount`.
 
 `GET /api/policy` — policy lines and deposit settings on their own.
@@ -45,8 +46,8 @@ grid. Each slot: `start`, `startUtc`, `state` (`available` | `booked` | `closed`
 ## Booking
 
 `POST /api/bookings` — header `Idempotency-Key` (8+ chars) required.
-Body `{ service, branch, date, time }`. Creates the HELD hold and returns the public
-booking. Replaying the same key with the same body returns the same booking and sets
+Body `{ service, date, time }`. Creates the HELD hold and returns the public booking,
+which carries the clinic block rather than a branch. Replaying the same key with the same body returns the same booking and sets
 `Idempotency-Replayed: true`.
 
 `GET /api/bookings/:code` — public state of a booking (no patient identity).

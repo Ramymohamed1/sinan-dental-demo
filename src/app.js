@@ -25,8 +25,8 @@ function createApp({ db, conf = config } = {}) {
   app.use(attachStaff(db));
 
   app.get('/health', (req, res) => {
-    const branches = db.prepare('SELECT count(*) AS c FROM branches').get().c;
-    res.json({ ok: true, branches, time: new Date().toISOString(), timezone: conf.timezone });
+    const clinic = db.prepare('SELECT name_ar FROM clinic WHERE id = 1').get();
+    res.json({ ok: true, clinic: clinic ? clinic.name_ar : null, time: new Date().toISOString(), timezone: conf.timezone });
   });
 
   app.use(publicRoutes(db));

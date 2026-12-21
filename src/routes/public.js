@@ -14,14 +14,9 @@ function publicRoutes(db) {
   router.get('/api/availability', (req, res, next) => {
     try {
       const date = String(req.query.date || todayStr());
-      const { service, branch } = resolveAvailabilityQuery(db, {
-        branch: req.query.branch,
-        service: req.query.service,
-        date,
-      });
-      const day = slotsForDay(db, { branch, service, dateStr: date });
+      const { service } = resolveAvailabilityQuery(db, { service: req.query.service, date });
+      const day = slotsForDay(db, { service, dateStr: date });
       res.json({
-        branch: { id: branch.id, slug: branch.slug, nameAr: branch.name_ar },
         service: { id: service.id, slug: service.slug, titleAr: service.title_ar },
         ...day,
       });
@@ -34,15 +29,10 @@ function publicRoutes(db) {
     try {
       const from = String(req.query.from || todayStr());
       const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 30);
-      const { service, branch } = resolveAvailabilityQuery(db, {
-        branch: req.query.branch,
-        service: req.query.service,
-        date: from,
-      });
+      const { service } = resolveAvailabilityQuery(db, { service: req.query.service, date: from });
       res.json({
-        branch: { id: branch.id, slug: branch.slug, nameAr: branch.name_ar },
         service: { id: service.id, slug: service.slug, titleAr: service.title_ar },
-        days: daysOverview(db, { branch, service, from, days }),
+        days: daysOverview(db, { service, from, days }),
       });
     } catch (err) {
       next(err);

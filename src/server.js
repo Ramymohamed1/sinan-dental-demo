@@ -10,7 +10,7 @@ const db = openDb();
 const applied = migrate(db);
 if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
 
-const empty = db.prepare('SELECT count(*) AS c FROM branches').get().c === 0;
+const empty = db.prepare('SELECT count(*) AS c FROM clinic').get().c === 0;
 if (empty && config.seedDemo) {
   const result = seed(db);
   console.log(`seeded demo clinic: ${JSON.stringify(result.counts)}`);

@@ -11,14 +11,13 @@ servers:
 paths:
   /api/catalog:
     get:
-      summary: Clinic, branches with hours, services with deposit, doctors, treatments
+      summary: The clinic with its hours, services with deposit, doctors, treatments
       responses:
         '200': { description: Catalog }
   /api/availability:
     get:
-      summary: Slot grid for one branch, service and day
+      summary: The clinic's slot grid for one service and day
       parameters:
-        - { name: branch, in: query, required: true, schema: { type: string }, example: gomhoria }
         - { name: service, in: query, required: true, schema: { type: string }, example: root-canal }
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
       responses:
@@ -29,7 +28,6 @@ paths:
     get:
       summary: Day strip with open state and available counts
       parameters:
-        - { name: branch, in: query, required: true, schema: { type: string } }
         - { name: service, in: query, required: true, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: days, in: query, schema: { type: integer, default: 7 } }
@@ -46,10 +44,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [service, branch, date, time]
+              required: [service, date, time]
               properties:
                 service: { type: string }
-                branch: { type: string }
                 date: { type: string, format: date }
                 time: { type: string, example: '16:30' }
       responses:

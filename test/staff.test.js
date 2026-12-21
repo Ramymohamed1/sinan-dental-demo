@@ -23,7 +23,7 @@ test('staff sign-in, wrong password, and CSRF on mutating requests', async () =>
 
   const date = openDate(db);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', branch: 'gomhoria', date, time: '10:30' },
+    body: { service: 'consultation', date, time: '10:30' },
     headers: { 'idempotency-key': 'staff-csrf-hold' },
   });
   const code = hold.body.code;
@@ -47,9 +47,9 @@ test('a doctor sees only their own day and cannot record money', async () => {
 
   // A real booking on this doctor's day. It is HELD at first, so it must not appear
   // in the queue, and a doctor may not record money on it.
-  const date = openDate(db, 'gomhoria', 4);
+  const date = openDate(db, 4);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', branch: 'gomhoria', date, time: '18:00' },
+    body: { service: 'root-canal', date, time: '18:00' },
     headers: { 'idempotency-key': 'doctor-scope-hold-0001' },
   });
   assert.equal(hold.status, 201, JSON.stringify(hold.body));
@@ -84,9 +84,9 @@ test('manual payment needs a receipt number and a reason', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
   const admin = await login(server, 'admin@sinan.demo');
-  const date = openDate(db, 'gomhoria', 3);
+  const date = openDate(db, 3);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'cleaning', branch: 'gomhoria', date, time: '13:00' },
+    body: { service: 'cleaning', date, time: '13:00' },
     headers: { 'idempotency-key': 'manual-validate' },
   });
   const response = await server.req('POST', `/api/staff/bookings/${hold.body.code}/manual-payment`, {
@@ -126,9 +126,9 @@ test('the agenda leaves held bookings out of the queue', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
   const admin = await login(server, 'admin@sinan.demo');
-  const date = openDate(db, 'gomhoria', 2);
+  const date = openDate(db, 2);
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', branch: 'gomhoria', date, time: '17:00' },
+    body: { service: 'consultation', date, time: '17:00' },
     headers: { 'idempotency-key': 'held-not-in-queue' },
   });
   const agenda = await server.req('GET', `/api/staff/agenda?date=${date}`, { cookie: admin.cookie });

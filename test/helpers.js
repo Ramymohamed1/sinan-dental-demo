@@ -78,20 +78,26 @@ function sign(providerRef, status, amountPiasters) {
     .digest('hex');
 }
 
-/** A future clinic-local date, moved forward until the branch is open that weekday. */
-function openDate(db, branchSlug = 'gomhoria', daysAhead = 3) {
+/** A future clinic-local date on a normal clinic day (Saturday to Thursday). */
+function openDate(db, daysAhead = 3) {
   let date = time.addDays(time.todayStr(), daysAhead);
   for (let i = 0; i < 10; i += 1) {
     const weekday = time.weekdayOfDateStr(date);
-    const row = db
-      .prepare('SELECT h.* FROM branch_hours h JOIN branches b ON b.id = h.branch_id WHERE b.slug = ? AND h.weekday = ?')
-      .get(branchSlug, weekday);
-    // Friday is a half day at الجمهورية and closed at الجيش; use a normal clinic day
-    // so tests do not depend on the short Friday window.
+    const row = db.prepare('SELECT * FROM clinic_hours WHERE weekday = ?').get(weekday);
     if (row && !row.is_closed && weekday !== 5) return date;
     date = time.addDays(date, 1);
   }
   throw new Error('no open day');
 }
 
-module.exports = { freshDb, startServer, sign, openDate, config, time, dir };
+/** The next Friday, which is the clinic's short day. */
+function nextFriday(db, daysAhead = 1) {
+  let date = time.addDays(time.todayStr(), daysAhead);
+  for (let i = 0; i < 8; i += 1) {
+    if (time.weekdayOfDateStr(date) === 5) return date;
+    date = time.addDays(date, 1);
+  }
+  throw new Error('no friday');
+}
+
+module.exports = { freshDb, startServer, sign, openDate, nextFriday, config, time, dir };

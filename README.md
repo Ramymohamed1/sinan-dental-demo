@@ -1,7 +1,7 @@
 # سنان · dental clinic booking and deposit demo
 
 A working booking engine, deposit flow and staff side for the Sinan dental clinic demo
-(المنصورة, two branches, nine doctors, twelve treatments). The public front end is a
+(المنصورة, one clinic, nine doctors, twelve treatments). The public front end is a
 separate artefact; this repository is the API and the staff/patient screens behind it.
 
 Everything is demo data. No real money moves, no payment provider is contacted, no real
@@ -52,7 +52,7 @@ set). The public demo pages:
   amount is computed on the server; the client never sends a price.
 - **Time** is stored as UTC epoch milliseconds and rendered in `CLINIC_TIMEZONE`
   (`Africa/Cairo`) by the API and the pages. Weeks follow the Egyptian clinic week:
-  Saturday to Thursday, with Friday on its own rule per branch.
+  Saturday to Thursday, with Friday on its own shorter rule (16:00 to 21:00).
 - **Phone numbers** are normalised before storage: Arabic-Indic digits are converted,
   `+20`/`0020`/leading `0` are unified, and the stored value is the 10-digit local form
   (`01XXXXXXXXX`). The same normaliser runs on input and on lookup.
@@ -89,6 +89,8 @@ Every transition is written to `booking_events` and, for staff actions, to `audi
 
 ## Deposit and refund rules
 
+- There is one clinic, one address, one phone and one set of working hours. There is no
+  branch selection anywhere in the model, the API or the booking flow.
 - The deposit is step 4 of 4 in the booking flow, and the amount is shown from step 2.
 - A slot is held from the moment the patient picks it (`HELD`), not when they reach the
   deposit step. The hold is extended once when payment starts.
@@ -164,8 +166,7 @@ launch, and nothing here should be shown to a clinic as if it were real:
 - the clinic name «سنان», the tagline «عيادة أسنان · المنصورة» and the founding year 2014
 - the rating 4.8 out of 5 with 312 reviews, and the 6,400 patients figure
 - the nine doctors, their names, specialties and years of experience
-- the two branches, their addresses, landmarks, floor notes and the phone numbers
-  050 000 0000 and 050 000 0001
+- the clinic address, landmark, floor note and the phone number 050 000 0000
 - the twelve treatments, every price and price unit, the 150 EGP consultation and the
   6-month instalment offer
 - the four bookable services and their durations
@@ -177,10 +178,12 @@ The patient verification code is fixed at 1234 and flagged `demo: true` in the A
 
 ## Tests
 
-`npm test` runs the node:test suite against throwaway databases. Current result: **23
-tests, 23 pass, 0 fail**, in about 4 seconds, and the process exits on its own.
+`npm test` runs the node:test suite against throwaway databases. Current result: **25
+tests, 25 pass, 0 fail**, in about 11 seconds, and the process exits on its own.
 
-It covers the slot grid and the Friday rule, the 20:30 last appointment, eight parallel
+It covers the clinic hours and the Friday rule, the 20:30 last appointment, that a time
+off the grid is refused rather than silently accepted, that the contract carries no
+branch selection, eight parallel
 holds on one slot in separate workers with exactly one winner, replayed booking requests,
 replayed webhooks, bad signatures, expiry and release, paid-after-expiry in both
 directions, a failed payment, the server-side deposit arithmetic, refunds and forfeits
@@ -228,7 +231,7 @@ The honest list, shortest first.
 3. **Identity.** Replace the fixed verification code with a real OTP, and decide whether
    patients sign in at all.
 4. **Their data.** Their services, prices, deposit rule, cancellation window, policy
-   text, branches, hours, doctors and staff accounts. The seed is a demo, not a starting
+   text, hours, doctors and staff accounts. The seed is a demo, not a starting
    point to ship.
 5. **Their content.** The public front end still carries demo figures; the README of the
    front end lists them.

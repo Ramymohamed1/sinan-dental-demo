@@ -5,7 +5,7 @@ const { AppError, validation } = require('../http/errors');
 const { getSettings } = require('../db/settings');
 const { computeDepositPiasters } = require('./money');
 const { bookingCode } = require('../auth/passwords');
-const { findService, findBranch, eligibleDoctors } = require('./catalog');
+const { findService, getClinic, eligibleDoctors } = require('./catalog');
 const { cellsBetween, nextAvailable, slotsForDay } = require('./availability');
 const { createRefund } = require('./refund');
 const {
@@ -75,9 +75,9 @@ function isDoctorFree(db, doctorId, cells, now) {
   return !cells.some((cell) => stmt.get(doctorId, cell, now));
 }
 
-function slotTakenError(db, { service, branch, dateStr, now }) {
+function slotTakenError(db, { service, dateStr, now }) {
   return new AppError('SLOT_TAKEN', {
-    alternatives: nextAvailable(db, { branch, service, dateStr, now, limit: 3 }),
+    alternatives: nextAvailable(db, { service, dateStr, now, limit: 3 }),
   });
 }
 
@@ -91,12 +91,10 @@ function createPlaceholderPatient(db, now) {
  * Step 2 of the flow: the patient picked a slot. Holds it for hold_minutes before any
  * personal details or payment exist.
  */
-function createHold(db, { serviceKey, branchKey, date, time, now = Date.now() }) {
+function createHold(db, { serviceKey, date, time, now = Date.now() }) {
   const service = findService(db, serviceKey);
-  const branch = findBranch(db, branchKey);
   const fields = {};
   if (!service) fields.service = 'الخدمة مش موجودة.';
-  if (!branch) fields.branch = 'الفرع مش موجود.';
   const parsedDate = vDate(date, { field: 'date' });
   const parsedTime = vTime(time, { field: 'time' });
   Object.assign(fields, parsedDate.errors, parsedTime.errors);
@@ -106,26 +104,26 @@ function createHold(db, { serviceKey, branchKey, date, time, now = Date.now() })
   if (startsAt < now + config.minLeadMinutes * 60 * 1000) {
     throw new AppError('NO_AVAILABILITY', {
       messageAr: 'الميعاد ده فات أو قريب جدًا. اختار ميعاد بعد كده.',
-      alternatives: nextAvailable(db, { branch, service, dateStr: parsedDate.value, now, limit: 3 }),
+      alternatives: nextAvailable(db, { service, dateStr: parsedDate.value, now, limit: 3 }),
     });
   }
   if (startsAt > now + config.horizonDays * DAY) {
     throw validation({ date: `الحجز متاح لحد ${config.horizonDays} يوم قدام.` });
   }
 
-  // The slot has to exist in the branch's own grid: opening hours, the Friday rule, the
+  // The slot has to exist on the clinic's own grid: opening hours, the Friday rule, the
   // last appointment and the service duration. Without this the API would accept a
   // booking at 12:00 on a Friday, which the clinic is not open for.
-  const day = slotsForDay(db, { branch, service, dateStr: parsedDate.value, now });
+  const day = slotsForDay(db, { service, dateStr: parsedDate.value, now });
   const slot = day.isOpen ? day.slots.find((entry) => entry.start === parsedTime.value) : null;
   // Grid membership is the opening-hours rule; whether a doctor is free is decided
   // inside the transaction, and the unique index is the final word.
   if (!slot) {
     throw new AppError('NO_AVAILABILITY', {
       messageAr: day.isOpen
-        ? 'الميعاد ده بره مواعيد العمل أو مش متاح للخدمة دي في اليوم ده.'
-        : 'الفرع مقفول في اليوم ده.',
-      alternatives: nextAvailable(db, { branch, service, dateStr: parsedDate.value, now, limit: 3 }),
+        ? 'الميعاد ده بره مواعيد العيادة أو مش متاح للخدمة دي في اليوم ده.'
+        : 'العيادة مقفولة في اليوم ده.',
+      alternatives: nextAvailable(db, { service, dateStr: parsedDate.value, now, limit: 3 }),
     });
   }
 
@@ -135,12 +133,12 @@ function createHold(db, { serviceKey, branchKey, date, time, now = Date.now() })
 
   const run = db.transaction(() => {
     releaseExpiredHolds(db, now);
-    const doctors = eligibleDoctors(db, branch.id, service.id);
+    const doctors = eligibleDoctors(db, service.id);
     if (!doctors.length) {
-      throw new AppError('NO_AVAILABILITY', { messageAr: 'مفيش دكتور متاح للخدمة دي في الفرع ده.' });
+      throw new AppError('NO_AVAILABILITY', { messageAr: 'مفيش دكتور متاح للخدمة دي.' });
     }
     const doctor = doctors.find((candidate) => isDoctorFree(db, candidate.id, cells, now));
-    if (!doctor) throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+    if (!doctor) throw slotTakenError(db, { service, dateStr: parsedDate.value, now });
 
     const patientId = createPlaceholderPatient(db, now);
     const deposit = computeDepositPiasters({ pricePiasters: service.price_piasters, service, settings });
@@ -151,12 +149,12 @@ function createHold(db, { serviceKey, branchKey, date, time, now = Date.now() })
 
     const info = db
       .prepare(
-        `INSERT INTO bookings (code, patient_id, service_id, doctor_id, branch_id, starts_at, ends_at,
+        `INSERT INTO bookings (code, patient_id, service_id, doctor_id, starts_at, ends_at,
            duration_minutes, status, price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at,
            refund_anchor_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?)`,
       )
-      .run(code, patientId, service.id, doctor.id, branch.id, startsAt, endsAt, service.duration_minutes,
+      .run(code, patientId, service.id, doctor.id, startsAt, endsAt, service.duration_minutes,
         service.price_piasters, deposit, holdExpiresAt, now, now, startsAt);
     const bookingId = info.lastInsertRowid;
 
@@ -173,7 +171,7 @@ function createHold(db, { serviceKey, branchKey, date, time, now = Date.now() })
     return getBooking(db, run());
   } catch (err) {
     if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT')) {
-      throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+      throw slotTakenError(db, { service, dateStr: parsedDate.value, now });
     }
     throw err;
   }
@@ -328,7 +326,6 @@ function rescheduleBooking(db, { bookingId, date, time, actorType, staffId = nul
   }
 
   const service = db.prepare('SELECT * FROM services WHERE id = ?').get(booking.service_id);
-  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(booking.branch_id);
   const startsAt = localToUtc(parsedDate.value, parsedTime.value);
   if (startsAt < now + config.minLeadMinutes * 60 * 1000) {
     throw validation({ time: 'الميعاد الجديد لازم يكون بعد كده شوية.' });
@@ -338,12 +335,12 @@ function rescheduleBooking(db, { bookingId, date, time, actorType, staffId = nul
 
   const run = db.transaction(() => {
     releaseExpiredHolds(db, now);
-    const doctors = eligibleDoctors(db, branch.id, service.id);
+    const doctors = eligibleDoctors(db, service.id);
     const sameDoctor = doctors.find((d) => d.id === booking.doctor_id);
     const doctor =
       (sameDoctor && isDoctorFree(db, booking.doctor_id, cells, now) ? sameDoctor : null) ||
       doctors.find((candidate) => isDoctorFree(db, candidate.id, cells, now));
-    if (!doctor) throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+    if (!doctor) throw slotTakenError(db, { service, dateStr: parsedDate.value, now });
 
     const previousStart = booking.starts_at;
     db.prepare("UPDATE booking_slots SET state = 'released' WHERE booking_id = ?").run(bookingId);
@@ -367,7 +364,7 @@ function rescheduleBooking(db, { bookingId, date, time, actorType, staffId = nul
     run();
   } catch (err) {
     if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT')) {
-      throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+      throw slotTakenError(db, { service, dateStr: parsedDate.value, now });
     }
     throw err;
   }
@@ -379,12 +376,10 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
   const row = db
     .prepare(
       `SELECT b.*, s.slug AS service_slug, s.title_ar AS service_title, s.note_ar AS service_note,
-              br.slug AS branch_slug, br.name_ar AS branch_name, br.address_ar AS branch_address,
-              br.phone AS branch_phone, d.name_ar AS doctor_name, d.specialty_ar AS doctor_specialty,
+              d.name_ar AS doctor_name, d.specialty_ar AS doctor_specialty,
               p.full_name AS patient_name, p.phone AS patient_phone, p.id AS patient_id
          FROM bookings b
          JOIN services s ON s.id = b.service_id
-         JOIN branches br ON br.id = b.branch_id
          JOIN doctors d ON d.id = b.doctor_id
          JOIN patients p ON p.id = b.patient_id
         WHERE b.id = ?`,
@@ -393,6 +388,7 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
   if (!row) return null;
 
   const settings = getSettings(db);
+  const clinic = getClinic(db) || {};
   const payment = db.prepare('SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1').get(bookingId);
   const refunds = db.prepare('SELECT * FROM refunds WHERE booking_id = ? ORDER BY id').all(bookingId);
   const events = db
@@ -437,12 +433,11 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
       durationMinutes: row.duration_minutes,
       pricePiasters: row.price_piasters,
     },
-    branch: {
-      id: row.branch_id,
-      slug: row.branch_slug,
-      nameAr: row.branch_name,
-      addressAr: row.branch_address,
-      phone: row.branch_phone,
+    clinic: {
+      nameAr: clinic.nameAr,
+      addressAr: clinic.addressAr,
+      landmarkAr: clinic.landmarkAr,
+      phone: clinic.phone,
     },
     doctor: { id: row.doctor_id, nameAr: row.doctor_name, specialtyAr: row.doctor_specialty },
     patient: { id: row.patient_id, name: row.patient_name, phone: row.patient_phone },

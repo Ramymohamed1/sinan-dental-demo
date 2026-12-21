@@ -11,10 +11,10 @@ const { freshDb, openDate } = require('./helpers');
  */
 test('eight parallel holds on one slot: exactly one wins', async () => {
   const { db, file } = freshDb();
-  const date = openDate(db, 'gomhoria', 4);
+  const date = openDate(db, 4);
   db.close();
 
-  const params = { serviceKey: 'root-canal', branchKey: 'gomhoria', date, time: '14:00' };
+  const params = { serviceKey: 'root-canal', date, time: '14:00' };
   const results = await Promise.all(
     Array.from(
       { length: 8 },

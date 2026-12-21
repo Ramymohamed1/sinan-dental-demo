@@ -9,26 +9,26 @@ const PAYMENT_METHODS = [
   { id: 'card', labelAr: 'كارت بنكي (تجريبي)', provider: 'card', noteAr: 'صفحة دفع تجريبية، مفيش بيانات كارت' },
 ];
 
-function listBranches(db) {
-  const branches = db.prepare('SELECT * FROM branches WHERE is_active = 1 ORDER BY is_primary DESC, id').all();
-  const hoursStmt = db.prepare('SELECT * FROM branch_hours WHERE branch_id = ? ORDER BY weekday');
-  return branches.map((b) => ({
-    id: b.id,
-    slug: b.slug,
-    nameAr: b.name_ar,
-    addressAr: b.address_ar,
-    landmarkAr: b.landmark_ar,
-    floorNoteAr: b.floor_note_ar,
-    phone: b.phone,
-    isPrimary: !!b.is_primary,
-    lastAppointment: b.last_appointment_local,
-    hours: hoursStmt.all(b.id).map((h) => ({
+function getClinic(db) {
+  const row = db.prepare('SELECT * FROM clinic WHERE id = 1').get();
+  if (!row) return null;
+  const hours = db.prepare('SELECT * FROM clinic_hours ORDER BY weekday').all();
+  return {
+    nameAr: row.name_ar,
+    taglineAr: row.tagline_ar,
+    addressAr: row.address_ar,
+    landmarkAr: row.landmark_ar,
+    floorNoteAr: row.floor_note_ar,
+    phone: row.phone,
+    lastAppointment: row.last_appointment_local,
+    timezone: row.timezone,
+    hours: hours.map((h) => ({
       weekday: h.weekday,
       isClosed: !!h.is_closed,
       opens: h.opens_local,
       closes: h.closes_local,
     })),
-  }));
+  };
 }
 
 function listServices(db, settings) {
@@ -50,7 +50,6 @@ function listServices(db, settings) {
 
 function listDoctors(db) {
   const rows = db.prepare('SELECT * FROM doctors WHERE is_active = 1 ORDER BY sort, id').all();
-  const branches = db.prepare('SELECT branch_id FROM doctor_branches WHERE doctor_id = ?');
   return rows.map((d) => ({
     id: d.id,
     slug: d.slug,
@@ -58,7 +57,6 @@ function listDoctors(db) {
     specialtyAr: d.specialty_ar,
     noteAr: d.note_ar,
     yearsExperience: d.years_experience,
-    branchIds: branches.all(d.id).map((r) => r.branch_id),
   }));
 }
 
@@ -75,7 +73,7 @@ function listTreatments(db) {
     priceFromPiasters: t.price_from_piasters,
     priceUnitAr: t.price_unit_ar,
     timeTextAr: t.time_text_ar,
-    branchNoteAr: t.branch_note_ar,
+    locationNoteAr: t.location_note_ar,
     includes: JSON.parse(t.includes_json || '[]'),
     prices: prices.all(t.id).map((p) => ({
       nameAr: p.name_ar,
@@ -87,11 +85,13 @@ function listTreatments(db) {
 
 function getCatalog(db) {
   const settings = getSettings(db);
+  const clinic = getClinic(db) || {};
   return {
     clinic: {
-      nameAr: settings.clinicNameAr,
-      taglineAr: settings.clinicTaglineAr,
-      phone: settings.clinicPhone,
+      ...clinic,
+      nameAr: settings.clinicNameAr || clinic.nameAr,
+      taglineAr: settings.clinicTaglineAr || clinic.taglineAr,
+      phone: settings.clinicPhone || clinic.phone,
       timezone: config.timezone,
     },
     policy: { textAr: settings.policyTextAr, lines: settings.policyLines },
@@ -104,7 +104,6 @@ function getCatalog(db) {
       cancelWindowHours: settings.cancelWindowHours,
     },
     paymentMethods: PAYMENT_METHODS,
-    branches: listBranches(db),
     services: listServices(db, settings),
     doctors: listDoctors(db),
     treatments: listTreatments(db),
@@ -124,37 +123,25 @@ function findService(db, key) {
   return null;
 }
 
-function findBranch(db, key) {
-  if (key == null || key === '') return null;
-  const bySlug = db.prepare('SELECT * FROM branches WHERE slug = ? AND is_active = 1').get(String(key));
-  if (bySlug) return bySlug;
-  if (/^\d+$/.test(String(key))) {
-    return db.prepare('SELECT * FROM branches WHERE id = ? AND is_active = 1').get(Number(key)) || null;
-  }
-  return null;
-}
-
-/** Doctors who can deliver a service at a branch. */
-function eligibleDoctors(db, branchId, serviceId) {
+/** Doctors who can deliver a service. */
+function eligibleDoctors(db, serviceId) {
   return db
     .prepare(
       `SELECT d.* FROM doctors d
          JOIN service_doctors sd ON sd.doctor_id = d.id
-         JOIN doctor_branches db2 ON db2.doctor_id = d.id
-        WHERE sd.service_id = ? AND db2.branch_id = ? AND d.is_active = 1
+        WHERE sd.service_id = ? AND d.is_active = 1
         ORDER BY d.sort, d.id`,
     )
-    .all(serviceId, branchId);
+    .all(serviceId);
 }
 
 module.exports = {
   PAYMENT_METHODS,
   getCatalog,
-  listBranches,
+  getClinic,
   listServices,
   listDoctors,
   listTreatments,
   findService,
-  findBranch,
   eligibleDoctors,
 };

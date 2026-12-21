@@ -24,7 +24,7 @@ function stateBlock(view) {
 function summary(payload) {
   return `<dl>
   <dt>الخدمة</dt><dd>${esc(payload.service.titleAr)} · ${payload.durationMinutes} دقيقة</dd>
-  <dt>الفرع</dt><dd>${esc(payload.branch.nameAr)} — ${esc(payload.branch.addressAr)}</dd>
+  <dt>العيادة</dt><dd>${esc(payload.clinic.nameAr)} — ${esc(payload.clinic.addressAr)}</dd>
   <dt>الدكتور</dt><dd>${esc(payload.doctor.nameAr)} · ${esc(payload.doctor.specialtyAr)}</dd>
   <dt>اليوم</dt><dd>${esc(payload.dateDisplay)}</dd>
   <dt>الساعة</dt><dd class="num">${esc(payload.timeDisplay)}</dd>

@@ -6,7 +6,7 @@ const { releaseExpiredHolds, getBooking, getBookingByCode } = require('../src/do
 
 async function bookAndPay(server, { date, time = '15:00', service = 'root-canal', key = 'k1' }) {
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service, branch: 'gomhoria', date, time },
+    body: { service, date, time },
     headers: { 'idempotency-key': `hold-${key}-0000001` },
   });
   assert.equal(hold.status, 201, JSON.stringify(hold.body));
@@ -53,7 +53,7 @@ test('a verified webhook confirms the booking and a replay changes nothing', asy
 test('a bad signature is refused and a redirect never confirms', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
-  const date = openDate(db, 'gomhoria', 4);
+  const date = openDate(db, 4);
   const { code, deposit } = await bookAndPay(server, { date, time: '16:00', key: 'sig' });
 
   const bad = await server.req('POST', '/api/payments/instapay/callback', {
@@ -71,7 +71,7 @@ test('a bad signature is refused and a redirect never confirms', async () => {
 test('an unpaid hold expires, frees the slot and keeps the patient record', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
-  const date = openDate(db, 'gomhoria', 5);
+  const date = openDate(db, 5);
   const { code } = await bookAndPay(server, { date, time: '10:00', key: 'exp' });
   const booking = getBookingByCode(db, code);
 
@@ -86,7 +86,7 @@ test('an unpaid hold expires, frees the slot and keeps the patient record', asyn
   assert.equal(db.prepare('SELECT phone FROM patients WHERE id = ?').get(booking.patient_id).phone, '01555555555');
 
   const again = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', branch: 'gomhoria', date, time: '10:00' },
+    body: { service: 'root-canal', date, time: '10:00' },
     headers: { 'idempotency-key': 'rebook-after-expiry' },
   });
   assert.equal(again.status, 201);
@@ -96,7 +96,7 @@ test('an unpaid hold expires, frees the slot and keeps the patient record', asyn
 test('paid after expiry: the slot is recovered when it is still free', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
-  const date = openDate(db, 'gomhoria', 6);
+  const date = openDate(db, 6);
   const { code, deposit } = await bookAndPay(server, { date, time: '10:00', key: 'pae1' });
   const booking = getBookingByCode(db, code);
   db.prepare('UPDATE bookings SET hold_expires_at = ? WHERE id = ?').run(Date.now() - 1000, booking.id);
@@ -117,14 +117,14 @@ test('paid after expiry: the slot is recovered when it is still free', async () 
 test('paid after expiry: the deposit is refunded when someone else took the slot', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
-  const date = openDate(db, 'gomhoria', 7);
+  const date = openDate(db, 7);
   const { code, deposit } = await bookAndPay(server, { date, time: '11:00', key: 'pae2' });
   const booking = getBookingByCode(db, code);
   db.prepare('UPDATE bookings SET hold_expires_at = ? WHERE id = ?').run(Date.now() - 1000, booking.id);
   releaseExpiredHolds(db);
 
   const other = await server.req('POST', '/api/bookings', {
-    body: { service: 'root-canal', branch: 'gomhoria', date, time: '11:00' },
+    body: { service: 'root-canal', date, time: '11:00' },
     headers: { 'idempotency-key': 'other-takes-slot' },
   });
   assert.equal(other.status, 201);
@@ -147,7 +147,7 @@ test('paid after expiry: the deposit is refunded when someone else took the slot
 test('a failed payment is reported as failed with no money taken', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
-  const date = openDate(db, 'gomhoria', 8);
+  const date = openDate(db, 8);
   const { code, deposit } = await bookAndPay(server, { date, time: '12:00', key: 'fail' });
   const failed = await server.req('POST', '/api/payments/instapay/callback', {
     body: cb(deposit.payment.providerRef, deposit.payment.amountPiasters, 'failed'),

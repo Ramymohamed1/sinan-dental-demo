@@ -23,7 +23,7 @@ function publicBooking(payload) {
     timeDisplay: payload.timeDisplay,
     durationMinutes: payload.durationMinutes,
     service: payload.service,
-    branch: payload.branch,
+    clinic: payload.clinic,
     doctor: payload.doctor,
     pricePiasters: payload.pricePiasters,
     depositPiasters: payload.depositPiasters,
@@ -67,14 +67,12 @@ function bookingRoutes(db) {
       const key = readKey(req);
       const body = {
         service: req.body.service,
-        branch: req.body.branch,
         date: req.body.date,
         time: req.body.time,
       };
       const result = withIdempotency(db, { key, scope: 'create-booking', body }, () => {
         const booking = createHold(db, {
           serviceKey: body.service,
-          branchKey: body.branch,
           date: body.date,
           time: body.time,
         });

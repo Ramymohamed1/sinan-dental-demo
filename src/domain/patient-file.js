@@ -12,9 +12,9 @@ function patientFile(db, patientId) {
 
   const bookings = db
     .prepare(
-      `SELECT b.*, s.title_ar AS service, d.name_ar AS doctor, br.name_ar AS branch
+      `SELECT b.*, s.title_ar AS service, d.name_ar AS doctor
          FROM bookings b JOIN services s ON s.id = b.service_id
-         JOIN doctors d ON d.id = b.doctor_id JOIN branches br ON br.id = b.branch_id
+         JOIN doctors d ON d.id = b.doctor_id
         WHERE b.patient_id = ? ORDER BY b.starts_at DESC`,
     )
     .all(patientId);
@@ -58,7 +58,6 @@ function patientFile(db, patientId) {
       timeDisplay: formatLocalTime(booking.starts_at),
       service: booking.service,
       doctor: booking.doctor,
-      branch: booking.branch,
       pricePiasters: booking.price_piasters,
       depositPiasters: booking.deposit_piasters,
       deposit: depositView({ bookingStatus: booking.status, payment, refunds }),

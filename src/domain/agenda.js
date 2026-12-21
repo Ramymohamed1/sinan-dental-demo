@@ -40,13 +40,11 @@ function agendaForDay(db, { dateStr = todayStr(), doctorId = null, now = Date.no
   let sql = `
     SELECT b.id, b.code, b.status, b.starts_at, b.ends_at, b.duration_minutes, b.price_piasters,
            b.deposit_piasters, b.hold_expires_at, b.patient_id,
-           s.title_ar AS service, d.name_ar AS doctor, d.id AS doctor_id, p.full_name AS patient, p.phone,
-           br.name_ar AS branch
+           s.title_ar AS service, d.name_ar AS doctor, d.id AS doctor_id, p.full_name AS patient, p.phone
       FROM bookings b
       JOIN services s ON s.id = b.service_id
       JOIN doctors d ON d.id = b.doctor_id
       JOIN patients p ON p.id = b.patient_id
-      JOIN branches br ON br.id = b.branch_id
      WHERE b.starts_at >= ? AND b.starts_at < ? AND b.status <> 'HELD'`;
   if (doctorId) {
     sql += ' AND b.doctor_id = ?';
@@ -73,7 +71,6 @@ function agendaForDay(db, { dateStr = todayStr(), doctorId = null, now = Date.no
       service: row.service,
       doctor: row.doctor,
       doctorId: row.doctor_id,
-      branch: row.branch,
       pricePiasters: row.price_piasters,
       depositPiasters: row.deposit_piasters,
       deposit: { ...deposit, tone: DEPOSIT_TONES[deposit.state] || '' },

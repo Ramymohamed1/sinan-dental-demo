@@ -8,27 +8,24 @@ CREATE TABLE settings (
   updated_by INTEGER
 );
 
-CREATE TABLE branches (
-  id                      INTEGER PRIMARY KEY,
-  slug                    TEXT NOT NULL UNIQUE,
-  name_ar                 TEXT NOT NULL,
-  address_ar              TEXT NOT NULL,
-  landmark_ar             TEXT NOT NULL DEFAULT '',
-  floor_note_ar           TEXT NOT NULL DEFAULT '',
-  phone                   TEXT NOT NULL,
-  is_primary              INTEGER NOT NULL DEFAULT 0,
-  last_appointment_local  TEXT NOT NULL DEFAULT '20:30',
-  is_active               INTEGER NOT NULL DEFAULT 1
+CREATE TABLE clinic (
+  id                     INTEGER PRIMARY KEY CHECK (id = 1),
+  name_ar                TEXT NOT NULL,
+  tagline_ar             TEXT NOT NULL DEFAULT '',
+  address_ar             TEXT NOT NULL,
+  landmark_ar            TEXT NOT NULL DEFAULT '',
+  floor_note_ar          TEXT NOT NULL DEFAULT '',
+  phone                  TEXT NOT NULL,
+  last_appointment_local TEXT NOT NULL DEFAULT '20:30',
+  timezone               TEXT NOT NULL DEFAULT 'Africa/Cairo'
 );
 
-CREATE TABLE branch_hours (
-  id          INTEGER PRIMARY KEY,
-  branch_id   INTEGER NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
-  weekday     INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+-- One row per weekday: the clinic is a single location, so its hours are the grid.
+CREATE TABLE clinic_hours (
+  weekday     INTEGER PRIMARY KEY CHECK (weekday BETWEEN 0 AND 6),
   is_closed   INTEGER NOT NULL DEFAULT 0,
   opens_local TEXT NOT NULL,
-  closes_local TEXT NOT NULL,
-  UNIQUE (branch_id, weekday)
+  closes_local TEXT NOT NULL
 );
 
 CREATE TABLE doctors (
@@ -40,12 +37,6 @@ CREATE TABLE doctors (
   years_experience INTEGER,
   is_active        INTEGER NOT NULL DEFAULT 1,
   sort             INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE doctor_branches (
-  doctor_id INTEGER NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-  branch_id INTEGER NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
-  PRIMARY KEY (doctor_id, branch_id)
 );
 
 CREATE TABLE doctor_hours (
@@ -76,7 +67,7 @@ CREATE TABLE treatments (
   price_from_piasters INTEGER,
   price_unit_ar       TEXT NOT NULL DEFAULT '',
   time_text_ar        TEXT NOT NULL DEFAULT '',
-  branch_note_ar      TEXT NOT NULL DEFAULT '',
+  location_note_ar      TEXT NOT NULL DEFAULT '',
   includes_json       TEXT NOT NULL DEFAULT '[]',
   sort                INTEGER NOT NULL DEFAULT 0,
   is_active           INTEGER NOT NULL DEFAULT 1
@@ -136,7 +127,6 @@ CREATE TABLE bookings (
   patient_id        INTEGER NOT NULL REFERENCES patients(id),
   service_id        INTEGER NOT NULL REFERENCES services(id),
   doctor_id         INTEGER NOT NULL REFERENCES doctors(id),
-  branch_id         INTEGER NOT NULL REFERENCES branches(id),
   starts_at         INTEGER NOT NULL,
   ends_at           INTEGER NOT NULL,
   duration_minutes  INTEGER NOT NULL,
