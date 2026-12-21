@@ -54,3 +54,28 @@ test('the patient HTML verification form is rate limited, like the JSON one', as
   assert.equal(statuses.some((s) => s >= 500), false, statuses.join(','));
   await server.close();
 });
+
+test('the patient manage cookie honours COOKIE_SECURE', async () => {
+  assert.equal(config.cookieSecure, true, 'the test needs COOKIE_SECURE=true');
+  const { db } = freshDb();
+  const server = await startServer(db);
+  const date = openDate(db);
+  const created = await server.req('POST', '/api/bookings', {
+    body: { service: 'consultation', date, time: '10:00', phone: PHONE },
+    headers: { 'idempotency-key': 'manage-cookie-0001' },
+  });
+  const code = created.body.code;
+  const response = await fetch(`${server.base}/b/${code}/verify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ phone: PHONE, otp: '1234' }).toString(),
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 302, `expected the redirect after a good code, got ${response.status}`);
+  const cookies = response.headers.getSetCookie();
+  const manage = cookies.find((c) => c.startsWith('sinan_manage='));
+  assert.ok(manage, 'no manage cookie was set');
+  assert.match(manage, /;\s*Secure/i, manage);
+  assert.match(manage, /HttpOnly/i, manage);
+  await server.close();
+});
