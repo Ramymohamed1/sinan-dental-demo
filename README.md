@@ -183,6 +183,22 @@ lead is configurable and is still with the clinic owner for a decision.
   moves it only while it has not already passed, so moving an appointment cannot manufacture
   a refund.
 
+## Arabic digits and direction
+
+One rule, everywhere: **digits are Latin (0-9), never Arabic-Indic, and every number sits
+in its own element, isolated from the sentence around it.** The API's display strings are
+localised Arabic for the words, and a view converts the digits to Latin before writing
+them (`latin()` in `src/views/layout.js`); the element that holds a number is the last run
+in its container, wrapped in `<bdi>` where a table cell or an RTL paragraph could reorder
+it.
+
+Why one rule rather than a rule per screen: Arabic-Indic digits are a different Unicode
+class from Latin digits, and inside an RTL cell the class boundary is where a number gets
+split, so "٠٣:٠٠" can paint with its leading zero detached and read as a different time at
+native pixels even though the text is correct. A single convention means a new screen
+cannot invent the bug again, and the patient page - the surface a customer pays on - is the
+one that has been correct since it was built.
+
 ## Contention
 
 SQLite reports BUSY when another connection holds the write lock, and the default deferred

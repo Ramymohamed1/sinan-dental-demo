@@ -1,5 +1,5 @@
 'use strict';
-const { page, esc } = require('./layout');
+const { page, esc, latin, egp } = require('./layout');
 const { formatEgp } = require('../domain/money');
 const { CONDITIONS, SURFACES } = require('../domain/tooth-chart');
 
@@ -11,15 +11,44 @@ function chip(label, tone = '') {
   return `<span class="badge ${tone}">${esc(label)}</span>`;
 }
 
+/**
+ * What happened to the money, in the row's own terms. The deposit amount alone reads like
+ * money taken, which is exactly the wrong reading on a cancelled booking: a receptionist's
+ * only question there is whether it came back or was kept.
+ */
+function moneyLine(item) {
+  const amount = (piasters) => `${latin(egp(piasters))} ج.م`;
+  switch (item.deposit.state) {
+    case 'confirmed':
+      return `${amount(item.paidPiasters)} اتدفع · ${item.paymentMethod || ''}`.trim();
+    case 'refunded':
+      return `${amount(item.refundedPiasters)} اترد · ${item.paymentMethod || ''}`.trim();
+    case 'forfeited':
+      return `${amount(item.paidPiasters)} اتحجز · ${item.paymentMethod || ''}`.trim();
+    case 'paid_after_expiry':
+      return item.paidPiasters ? `${amount(item.paidPiasters)} اتدفع · بيتأكد` : 'مفيش مبلغ اتخصم';
+    case 'pending':
+      return `${amount(item.depositPiasters)} مستني الدفع · ${item.paymentMethod || 'مفيش دفع'}`;
+    case 'processing':
+      return `${amount(item.depositPiasters)} بيتأكد · ${item.paymentMethod || 'مفيش دفع'}`;
+    case 'failed':
+      return `مفيش مبلغ اتخصم · ${item.paymentMethod || 'مفيش دفع'}`;
+    default:
+      // expired, cancelled and anything without a payment: say so instead of printing a
+      // number that was never charged.
+      return item.paidPiasters ? `${amount(item.paidPiasters)} بيتأكد` : 'مفيش مبلغ اتخصم';
+  }
+}
+
 function agendaPage({ agenda, staff, csrfToken, prevDate, nextDate, doctors = [], doctorFilter = '' }) {
   const rows = agenda.items
     .map(
       (item) => `<tr>
-  <td class="num"><bdi>${esc(item.time)}</bdi></td>
+  <td class="num"><bdi>${esc(latin(item.time))}</bdi></td>
   <td>${chip(item.statusLabel, item.status === 'CANCELLED' || item.status === 'EXPIRED' ? 'bad' : item.status === 'DONE' ? 'ok' : '')}
       <div class="muted">${esc(item.code)}</div></td>
   <td>${chip(item.deposit.labelAr, item.deposit.tone)}
-      <div class="muted num">${formatEgp(item.depositPiasters)} · ${esc(item.paymentMethod || 'مفيش دفع')}</div></td>
+      <div class="muted num">${esc(moneyLine(item))}</div></td>
   <td><a href="/staff/bookings/${esc(item.code)}">${esc(item.patient)}</a><div class="muted" dir="ltr">${esc(item.phone)}</div></td>
   <td>${esc(item.service)}<div class="muted">${esc(item.doctor)}</div></td>
 </tr>`,
@@ -43,11 +72,13 @@ function agendaPage({ agenda, staff, csrfToken, prevDate, nextDate, doctors = []
   <button class="btn ghost" type="submit">اعرض</button>
 </form>
 <div class="row">
-  ${chip(`إجمالي ${agenda.summary.total}`)}
-  ${chip(`متأكد ${agenda.summary.confirmed}`, 'ok')}
-  ${chip(`مستني إيداع ${agenda.summary.awaitingDeposit}`, 'warn')}
-  ${chip(`دفع محتاج تأكيد ${agenda.summary.unverifiedPayment}`, 'warn')}
-  ${chip(`ملغي ${agenda.summary.cancelled}`, 'bad')}
+  ${chip(`إجمالي ${latin(agenda.summary.total)}`)}
+  ${chip(`متأكد ${latin(agenda.summary.confirmed)}`, 'ok')}
+  ${chip(`شغال ${latin(agenda.summary.inProgress)}`, 'warn')}
+  ${chip(`مستني إيداع ${latin(agenda.summary.awaitingDeposit)}`, 'warn')}
+  ${chip(`ملغي أو منتهي ${latin(agenda.summary.closed)}`, 'bad')}
+  ${agenda.summary.refundedPiasters ? chip(`اترد ${latin(egp(agenda.summary.refundedPiasters))} ج.م`, 'ok') : ''}
+  ${agenda.summary.heldPiasters ? chip(`اتحجز ${latin(egp(agenda.summary.heldPiasters))} ج.م`, 'bad') : ''}
 </div>
 <p class="muted">الحجوزات المؤقتة (HELD) مش ظاهرة هنا: المريض لسه ما كمّلش بياناته.</p>
 <table>

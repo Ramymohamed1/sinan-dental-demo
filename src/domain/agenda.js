@@ -77,6 +77,8 @@ function agendaForDay(db, { dateStr = todayStr(), doctorId = null, now = Date.no
       depositPiasters: row.deposit_piasters,
       deposit: { ...deposit, tone: DEPOSIT_TONES[deposit.state] || '' },
       paymentStatus: payment ? payment.status : null,
+      paidPiasters: payment && ['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(payment.status) ? payment.amount_piasters : 0,
+      refundedPiasters: refunds.reduce((sum, r) => sum + r.amount_piasters, 0),
       paymentMethod: payment ? payment.method : null,
       holdExpiresAt: row.hold_expires_at,
     };
@@ -85,13 +87,16 @@ function agendaForDay(db, { dateStr = todayStr(), doctorId = null, now = Date.no
   return {
     date: dateStr,
     items,
+    // The buckets are exhaustive on purpose: a receptionist reading four numbers next to
+    // a total expects them to add up to that total.
     summary: {
       total: items.length,
       confirmed: items.filter((i) => i.status === 'CONFIRMED').length,
-      awaitingDeposit: items.filter((i) => i.deposit.state === 'pending').length,
-      unverifiedPayment: items.filter((i) => i.paymentStatus === 'PAID' && i.deposit.state === 'confirmed').length,
-      cancelled: items.filter((i) => i.status === 'CANCELLED').length,
-      noDepositPaid: items.filter((i) => ['pending', 'failed', 'expired'].includes(i.deposit.state)).length,
+      inProgress: items.filter((i) => ['ARRIVED', 'IN_CHAIR', 'DONE'].includes(i.status)).length,
+      awaitingDeposit: items.filter((i) => i.status === 'PENDING_DEPOSIT').length,
+      closed: items.filter((i) => ['CANCELLED', 'EXPIRED'].includes(i.status)).length,
+      refundedPiasters: items.reduce((sum, i) => sum + i.refundedPiasters, 0),
+      heldPiasters: items.reduce((sum, i) => sum + (i.deposit.state === 'forfeited' ? i.paidPiasters : 0), 0),
     },
   };
 }
