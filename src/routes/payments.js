@@ -251,13 +251,23 @@ function paymentRoutes(db) {
       const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(payment.booking_id);
       const provider = getProvider(payment.provider);
       const status = req.body.outcome === 'failed' ? 'failed' : 'paid';
+      const timestamp = Date.now();
       const payload = {
         providerRef: payment.provider_ref,
         status,
         amountPiasters: payment.amount_piasters,
+        currency: payment.currency || 'EGP',
+        timestamp,
         reason: req.body.outcome === 'failed' ? 'demo_declined' : null,
       };
-      const signature = signPayload(config.webhookSecret, payload.providerRef, status, payload.amountPiasters);
+      const signature = signPayload(
+        config.webhookSecret,
+        payload.providerRef,
+        status,
+        payload.amountPiasters,
+        payload.currency,
+        payload.timestamp,
+      );
       applyCallback(db, { provider, rawBody: Buffer.from(JSON.stringify(payload)), headers: { 'x-demo-signature': signature } });
       return res.redirect(`/b/${booking.code}`);
     } catch (err) {

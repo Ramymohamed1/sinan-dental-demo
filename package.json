@@ -17,7 +17,8 @@
     "test:watch": "node --test --watch",
     "secret-scan": "bash scripts/secret-scan.sh",
     "demo:expire": "node scripts/demo-expire.js",
-    "demo:pay": "node scripts/demo-pay.js"
+    "demo:pay": "node scripts/demo-pay.js",
+    "demo:state": "node scripts/demo-state.js"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

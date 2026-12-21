@@ -58,6 +58,7 @@ function patientFile(db, patientId) {
       timeDisplay: formatLocalTime(booking.starts_at),
       service: booking.service,
       doctor: booking.doctor,
+      contact: { name: booking.contact_name, phone: booking.contact_phone },
       pricePiasters: booking.price_piasters,
       depositPiasters: booking.deposit_piasters,
       deposit: depositView({ bookingStatus: booking.status, payment, refunds }),

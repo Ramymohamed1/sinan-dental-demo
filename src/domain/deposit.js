@@ -3,7 +3,13 @@ const crypto = require('node:crypto');
 const { AppError } = require('../http/errors');
 const { getSettings } = require('../db/settings');
 const { getProvider } = require('../payments');
-const { getBooking, addEvent, releaseExpiredHolds, isDoctorFree } = require('./booking');
+const {
+  getBooking,
+  addEvent,
+  releaseExpiredHolds,
+  isDoctorFree,
+  mergeContactIntoPatient,
+} = require('./booking');
 const { createRefund } = require('./refund');
 const { cellsBetween } = require('./availability');
 
@@ -128,6 +134,10 @@ function applyCallback(db, { provider, rawBody, headers, now = Date.now() }) {
   if (parsed.amountPiasters !== payment.amount_piasters) {
     throw new AppError('CONFLICT', { messageAr: 'المبلغ في تأكيد الدفع مش مطابق للمطلوب.' });
   }
+  const expectedCurrency = payment.currency || booking.currency || 'EGP';
+  if ((parsed.currency || 'EGP') !== expectedCurrency) {
+    throw new AppError('CONFLICT', { messageAr: 'عملة الدفع مش مطابقة لعملة الحجز.' });
+  }
 
   // A late confirmation can arrive for an intent we already marked FAILED when the
   // hold expired. That is allowed, but never while another live payment exists.
@@ -161,6 +171,7 @@ function applyCallback(db, { provider, rawBody, headers, now = Date.now() }) {
         db.prepare("UPDATE bookings SET status = 'CONFIRMED', hold_expires_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?")
           .run(now, fresh.id);
         db.prepare("UPDATE booking_slots SET state = 'confirmed' WHERE booking_id = ?").run(fresh.id);
+        mergeContactIntoPatient(db, fresh.id, now);
         addEvent(db, fresh.id, 'payment.paid_after_expiry', 'provider', { slotRecovered: true, serviceId: service.id }, now);
         return { changed: true, outcome: 'paid_after_expiry_confirmed' };
       }
@@ -185,6 +196,8 @@ function applyCallback(db, { provider, rawBody, headers, now = Date.now() }) {
     db.prepare("UPDATE bookings SET status = 'CONFIRMED', hold_expires_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?")
       .run(now, fresh.id);
     db.prepare("UPDATE booking_slots SET state = 'confirmed' WHERE booking_id = ?").run(fresh.id);
+    // Only now does the booking join the patient register.
+    mergeContactIntoPatient(db, fresh.id, now);
     addEvent(db, fresh.id, 'payment.paid', 'provider', { amountPiasters: payment.amount_piasters }, now);
     return { changed: true, outcome: 'confirmed' };
   });
@@ -256,6 +269,7 @@ function recordManualPayment(db, { bookingId, staffId, method, receiptNumber, re
     db.prepare("UPDATE bookings SET status = 'CONFIRMED', hold_expires_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?")
       .run(now, bookingId);
     db.prepare("UPDATE booking_slots SET state = 'confirmed' WHERE booking_id = ?").run(bookingId);
+    mergeContactIntoPatient(db, bookingId, now);
     addEvent(db, bookingId, 'payment.recorded_manually', 'staff', { staffId, receiptNumber, method }, now);
     return db.prepare('SELECT * FROM payments WHERE id = ?').get(info.lastInsertRowid);
   });
@@ -300,6 +314,28 @@ function refundByStaff(db, { bookingId, staffId, reason, amountPiasters = null, 
   return result;
 }
 
+/**
+ * Reconciliation: a payment stuck in PROCESSING is re-queried at the provider. If the
+ * provider says it is paid, the normal verified path applies it; if it says failed, it is
+ * closed out. Staff can also press the verify button for one payment.
+ */
+function reconcileProcessing(db, { now = Date.now(), olderThanMinutes = 10 } = {}) {
+  const cutoff = now - olderThanMinutes * 60 * 1000;
+  const rows = db
+    .prepare("SELECT * FROM payments WHERE status = 'PROCESSING' AND updated_at <= ? ORDER BY id LIMIT 50")
+    .all(cutoff);
+  const results = [];
+  for (const payment of rows) {
+    try {
+      const result = verifyWithProvider(db, { paymentId: payment.id, staffId: null, now });
+      results.push({ paymentId: payment.id, providerStatus: result.providerStatus, changed: result.changed });
+    } catch (err) {
+      results.push({ paymentId: payment.id, error: err.code || err.message });
+    }
+  }
+  return results;
+}
+
 module.exports = {
   latestPayment,
   startDeposit,
@@ -307,4 +343,5 @@ module.exports = {
   verifyWithProvider,
   recordManualPayment,
   refundByStaff,
+  reconcileProcessing,
 };

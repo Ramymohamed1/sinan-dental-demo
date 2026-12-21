@@ -16,7 +16,8 @@ function startManageSession(db, { code, phone, otp, now = Date.now() }) {
   const booking = getBookingByCode(db, code);
   if (!booking) throw new AppError('NOT_FOUND');
   const patient = db.prepare('SELECT * FROM patients WHERE id = ?').get(booking.patient_id);
-  if (!patient || patient.phone !== phone) {
+  const onBooking = booking.contact_phone || (patient ? patient.phone : null);
+  if (!onBooking || onBooking !== phone) {
     // Same answer for a wrong code and a wrong phone: never confirm a booking exists.
     throw new AppError('NOT_FOUND', { messageAr: 'كود الحجز أو رقم الموبايل مش مطابق.' });
   }

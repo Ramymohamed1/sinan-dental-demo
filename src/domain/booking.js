@@ -59,6 +59,8 @@ function releaseExpiredHolds(db, now = Date.now(), { bookingId = null } = {}) {
       `UPDATE payments SET status = 'FAILED', failed_at = ?, updated_at = ?, last_callback_json = ?
         WHERE booking_id = ? AND status IN ('INITIATED','PROCESSING')`,
     ).run(now, now, JSON.stringify({ reason: 'hold_expired' }), row.id);
+    const expired = db.prepare('SELECT patient_id FROM bookings WHERE id = ?').get(row.id);
+    cleanupProvisional(db, expired && expired.patient_id);
     addEvent(db, row.id, 'booking.expired', 'system', { holdExpiresAt: now }, now);
   }
   return rows.length;
@@ -81,6 +83,47 @@ function slotTakenError(db, { service, dateStr, now }) {
   });
 }
 
+/**
+ * A provisional patient row is a placeholder: it carries a pending: phone and never
+ * matches a real person. It is removed as soon as no booking points at it.
+ */
+function cleanupProvisional(db, patientId) {
+  if (!patientId) return;
+  const row = db.prepare('SELECT * FROM patients WHERE id = ?').get(patientId);
+  if (!row || !String(row.phone).startsWith('pending:')) return;
+  const used = db.prepare('SELECT 1 FROM bookings WHERE patient_id = ? LIMIT 1').get(patientId);
+  if (!used) db.prepare('DELETE FROM patients WHERE id = ?').run(patientId);
+}
+
+/**
+ * Merge the booking's contact into a real patient record. This is the only place a
+ * booking joins the patient register, and it runs only after the deposit is verified, so
+ * an unverified visitor can never discover or attach to an existing patient by typing
+ * their phone number.
+ */
+function mergeContactIntoPatient(db, bookingId, now = Date.now()) {
+  const booking = getBooking(db, bookingId);
+  if (!booking || !booking.contact_phone) return booking;
+  const existing = db.prepare('SELECT * FROM patients WHERE phone = ?').get(booking.contact_phone);
+  let patientId;
+  if (existing) {
+    patientId = existing.id;
+    if (booking.contact_name && existing.full_name !== booking.contact_name) {
+      db.prepare('UPDATE patients SET full_name = ?, updated_at = ? WHERE id = ?').run(booking.contact_name, now, patientId);
+    }
+  } else {
+    patientId = db
+      .prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(booking.contact_phone, booking.contact_name || 'مريض', now, now).lastInsertRowid;
+  }
+  const previous = booking.patient_id;
+  if (previous !== patientId) {
+    db.prepare('UPDATE bookings SET patient_id = ?, updated_at = ? WHERE id = ?').run(patientId, now, bookingId);
+    cleanupProvisional(db, previous);
+  }
+  return getBooking(db, bookingId);
+}
+
 function createPlaceholderPatient(db, now) {
   return db
     .prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)')
@@ -91,7 +134,7 @@ function createPlaceholderPatient(db, now) {
  * Step 2 of the flow: the patient picked a slot. Holds it for hold_minutes before any
  * personal details or payment exist.
  */
-function createHold(db, { serviceKey, date, time, now = Date.now() }) {
+function createHold(db, { serviceKey, date, time, ip = null, now = Date.now() }) {
   const service = findService(db, serviceKey);
   const fields = {};
   if (!service) fields.service = 'الخدمة مش موجودة.';
@@ -131,7 +174,24 @@ function createHold(db, { serviceKey, date, time, now = Date.now() }) {
   const cells = cellsBetween(startsAt, endsAt, config.slotStepMinutes);
   const settings = getSettings(db);
 
+  // A single address cannot carpet-bomb the grid with holds.
+  if (ip) {
+    const activeFromIp = db
+      .prepare(
+        `SELECT count(*) AS c FROM bookings
+          WHERE status IN ('HELD','PENDING_DEPOSIT') AND hold_expires_at > ? AND created_ip = ?`,
+      )
+      .get(now, ip).c;
+    if (activeFromIp >= config.maxActiveHoldsPerIp) {
+      throw new AppError('RATE_LIMITED', {
+        messageAr: 'فيه حجوزات كتير مفتوحة من نفس الجهاز. كمّل واحدة منها أو استنى شوية.',
+      });
+    }
+  }
+
   const run = db.transaction(() => {
+    // Expired holds on these cells are released before the insert, so a dead hold never
+    // blocks a live patient even when the sweeper has not run.
     releaseExpiredHolds(db, now);
     const doctors = eligibleDoctors(db, service.id);
     if (!doctors.length) {
@@ -151,11 +211,12 @@ function createHold(db, { serviceKey, date, time, now = Date.now() }) {
       .prepare(
         `INSERT INTO bookings (code, patient_id, service_id, doctor_id, starts_at, ends_at,
            duration_minutes, status, price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at,
-           refund_anchor_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?)`,
+           refund_anchor_at, refund_deadline_at, currency, created_ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?, ?, 'EGP', ?)`,
       )
       .run(code, patientId, service.id, doctor.id, startsAt, endsAt, service.duration_minutes,
-        service.price_piasters, deposit, holdExpiresAt, now, now, startsAt);
+        service.price_piasters, deposit, holdExpiresAt, now, now, startsAt,
+        startsAt - settings.cancelWindowHours * 60 * 60 * 1000, ip);
     const bookingId = info.lastInsertRowid;
 
     const insertCell = db.prepare(
@@ -185,30 +246,24 @@ function updateDetails(db, { bookingId, fullName, phone, notes, intake, now = Da
   if (booking.status === 'CANCELLED') throw new AppError('CONFLICT', { messageAr: 'الحجز ملغي.' });
 
   const run = db.transaction(() => {
-    const existing = db.prepare('SELECT * FROM patients WHERE phone = ?').get(phone);
-    let patientId;
-    if (existing) {
-      patientId = existing.id;
-      if (existing.full_name !== fullName) {
-        db.prepare('UPDATE patients SET full_name = ?, updated_at = ? WHERE id = ?').run(fullName, now, patientId);
-      }
-    } else {
-      patientId = db
-        .prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-        .run(phone, fullName, now, now).lastInsertRowid;
+    // The contact stays on the booking. The patient register is not touched here: an
+    // unverified visitor must not be able to attach to, or detect, an existing patient.
+    const settings = getSettings(db);
+    const activeForPhone = db
+      .prepare(
+        `SELECT count(*) AS c FROM bookings
+          WHERE contact_phone = ? AND id <> ? AND status IN ('HELD','PENDING_DEPOSIT') AND hold_expires_at > ?`,
+      )
+      .get(phone, bookingId, now).c;
+    if (activeForPhone >= config.maxActiveHoldsPerPhone) {
+      throw new AppError('CONFLICT', {
+        messageAr: 'فيه حجوزات مفتوحة كتير بنفس الرقم. كمّل حجز منهم الأول.',
+      });
     }
 
-    const previousPatientId = booking.patient_id;
-    db.prepare('UPDATE bookings SET patient_id = ?, notes = ?, updated_at = ?, version = version + 1 WHERE id = ?')
-      .run(patientId, notes || null, now, bookingId);
-
-    if (previousPatientId !== patientId) {
-      const stillUsed = db.prepare('SELECT 1 FROM bookings WHERE patient_id = ? LIMIT 1').get(previousPatientId);
-      const previous = db.prepare('SELECT phone FROM patients WHERE id = ?').get(previousPatientId);
-      if (!stillUsed && previous && previous.phone.startsWith('pending:')) {
-        db.prepare('DELETE FROM patients WHERE id = ?').run(previousPatientId);
-      }
-    }
+    db.prepare(
+      'UPDATE bookings SET contact_name = ?, contact_phone = ?, notes = ?, updated_at = ?, version = version + 1 WHERE id = ?',
+    ).run(fullName, phone, notes || null, now, bookingId);
 
     if (intake) {
       db.prepare(
@@ -257,8 +312,8 @@ function cancelBooking(db, { bookingId, actorType, staffId = null, reason = null
 
   const settings = getSettings(db);
   const windowMs = settings.cancelWindowHours * 60 * 60 * 1000;
-  const anchor = booking.refund_anchor_at || booking.starts_at;
-  const insideWindow = now >= anchor - windowMs;
+  const deadline = booking.refund_deadline_at || booking.starts_at - windowMs;
+  const insideWindow = now >= deadline;
   const payment = db
     .prepare("SELECT * FROM payments WHERE booking_id = ? AND status IN ('PAID','REFUND_PENDING') ORDER BY id DESC")
     .get(bookingId);
@@ -274,6 +329,7 @@ function cancelBooking(db, { bookingId, actorType, staffId = null, reason = null
       `UPDATE payments SET status = 'FAILED', failed_at = ?, updated_at = ?, last_callback_json = ?
         WHERE booking_id = ? AND status IN ('INITIATED','PROCESSING')`,
     ).run(now, now, JSON.stringify({ reason: 'cancelled_before_payment' }), bookingId);
+    cleanupProvisional(db, booking.patient_id);
 
     const refundDue = payment && (actorType === 'staff' || !insideWindow) && !noShow;
     if (refundDue) {
@@ -351,11 +407,16 @@ function rescheduleBooking(db, { bookingId, date, time, actorType, staffId = nul
     for (const cell of cells) insertCell.run(bookingId, doctor.id, cell, cellState);
 
     const holdExpiresAt = HOLDABLE.includes(booking.status) ? now + settings.holdMinutes * 60 * 1000 : null;
-    const anchor = Math.min(booking.refund_anchor_at || booking.starts_at, startsAt);
+    // The refund deadline moves with the new appointment only while the current deadline
+    // has not already passed; inside the window it stays put, so rescheduling cannot buy
+    // a refund.
+    const windowMs = settings.cancelWindowHours * 60 * 60 * 1000;
+    const currentDeadline = booking.refund_deadline_at || booking.starts_at - windowMs;
+    const refundDeadlineAt = now < currentDeadline ? startsAt - windowMs : currentDeadline;
     db.prepare(
       `UPDATE bookings SET starts_at = ?, ends_at = ?, doctor_id = ?, hold_expires_at = ?,
-         hold_extended = 0, updated_at = ?, version = version + 1, refund_anchor_at = ? WHERE id = ?`,
-    ).run(startsAt, endsAt, doctor.id, holdExpiresAt, now, anchor, bookingId);
+         hold_extended = 0, updated_at = ?, version = version + 1, refund_deadline_at = ? WHERE id = ?`,
+    ).run(startsAt, endsAt, doctor.id, holdExpiresAt, now, refundDeadlineAt, bookingId);
 
     addEvent(db, bookingId, 'booking.rescheduled', actorType, { from: previousStart, to: startsAt, doctorId: doctor.id }, now);
   });
@@ -402,8 +463,8 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
     }));
 
   const windowMs = settings.cancelWindowHours * 60 * 60 * 1000;
-  const anchor = row.refund_anchor_at || row.starts_at;
-  const insideWindow = now >= anchor - windowMs;
+  const deadline = row.refund_deadline_at || row.starts_at - windowMs;
+  const insideWindow = now >= deadline;
   const paid = payment && ['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(payment.status);
 
   return {
@@ -440,7 +501,13 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
       phone: clinic.phone,
     },
     doctor: { id: row.doctor_id, nameAr: row.doctor_name, specialtyAr: row.doctor_specialty },
-    patient: { id: row.patient_id, name: row.patient_name, phone: row.patient_phone },
+    patient: {
+      id: row.patient_id,
+      name: row.contact_name || row.patient_name,
+      phone: row.contact_phone || row.patient_phone,
+      verified: !String(row.patient_phone || '').startsWith('pending:'),
+    },
+    currency: row.currency || 'EGP',
     payment: payment
       ? {
           id: payment.id,
@@ -462,7 +529,8 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
       reason: r.reason,
       createdAt: new Date(r.created_at).toISOString(),
     })),
-    refundAnchorAt: anchor,
+    refundDeadlineAt: deadline,
+    refundDeadlineDisplay: formatLocal(deadline),
     policy: {
       textAr: settings.policyTextAr,
       lines: settings.policyLines,
@@ -495,4 +563,6 @@ module.exports = {
   rescheduleBooking,
   bookingPayload,
   isDoctorFree,
+  cleanupProvisional,
+  mergeContactIntoPatient,
 };

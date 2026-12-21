@@ -32,12 +32,16 @@ function verifyPassword(password, stored) {
   return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
 }
 
-/** Short, unambiguous, patient-facing booking code. */
+/**
+ * Patient-facing booking code. Eight symbols from a 32-symbol alphabet, which is 32^8 =
+ * 2^40 (about 1.1e12) possibilities, generated from CSPRNG bytes. The code alone is never
+ * enough: managing a booking also needs the phone on it plus the verification code.
+ */
 function bookingCode(random = crypto.randomBytes) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = random(6);
+  const bytes = random(8);
   let out = '';
-  for (let i = 0; i < 6; i += 1) out += alphabet[bytes[i] % alphabet.length];
+  for (let i = 0; i < 8; i += 1) out += alphabet[bytes[i] % alphabet.length];
   return `SN-${out}`;
 }
 

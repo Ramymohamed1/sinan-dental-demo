@@ -22,13 +22,19 @@
  */
 const crypto = require('node:crypto');
 
-function signPayload(secret, providerRef, status, amountPiasters) {
+/**
+ * The signed string covers everything the server checks: which intent, what happened, how
+ * much, in which currency, and when the provider says it happened. The timestamp is what
+ * makes a captured callback expire.
+ */
+function signPayload(secret, providerRef, status, amountPiasters, currency = 'EGP', timestamp = '') {
   return crypto
     .createHmac('sha256', secret)
-    .update(`${providerRef}.${status}.${amountPiasters}`)
+    .update(`${providerRef}.${status}.${amountPiasters}.${currency}.${timestamp}`)
     .digest('hex');
 }
 
+/** Constant-time comparison of two hex signatures. */
 function timingSafeEqualHex(a, b) {
   const left = Buffer.from(String(a || ''), 'utf8');
   const right = Buffer.from(String(b || ''), 'utf8');

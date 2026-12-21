@@ -40,7 +40,9 @@ function agendaForDay(db, { dateStr = todayStr(), doctorId = null, now = Date.no
   let sql = `
     SELECT b.id, b.code, b.status, b.starts_at, b.ends_at, b.duration_minutes, b.price_piasters,
            b.deposit_piasters, b.hold_expires_at, b.patient_id,
-           s.title_ar AS service, d.name_ar AS doctor, d.id AS doctor_id, p.full_name AS patient, p.phone
+           s.title_ar AS service, d.name_ar AS doctor, d.id AS doctor_id,
+           COALESCE(b.contact_name, p.full_name) AS patient,
+           COALESCE(b.contact_phone, p.phone) AS phone
       FROM bookings b
       JOIN services s ON s.id = b.service_id
       JOIN doctors d ON d.id = b.doctor_id

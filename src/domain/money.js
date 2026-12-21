@@ -9,6 +9,12 @@ const MIN_DEPOSIT_PIASTERS = 100;
 /**
  * Deposit for a booking: a percentage of the service price or a fixed sum, with a
  * configurable floor and a cap at the service price. Service-level overrides win.
+ *
+ * Rounding, stated once: the percentage is computed on the integer piaster price with
+ * Math.round, then the result is rounded UP to the next whole pound (100 piasters), then
+ * clamped between the floor and the service price. So 20% of 900.00 EGP is exactly 180.00,
+ * 20% of 150.00 EGP is 30.00 but the floor lifts it to 50.00, and 15% of 333.33 EGP is
+ * 49.99 -> 50.00 after the pound rounding.
  */
 function computeDepositPiasters({ pricePiasters, service = {}, settings }) {
   const s = settings || {

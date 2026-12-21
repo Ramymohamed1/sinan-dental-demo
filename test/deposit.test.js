@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { freshDb, startServer, sign, openDate } = require('./helpers');
+const { freshDb, startServer, callback, openDate } = require('./helpers');
 const { releaseExpiredHolds, getBooking, getBookingByCode } = require('../src/domain/booking');
 
 async function bookAndPay(server, { date, time = '15:00', service = 'root-canal', key = 'k1' }) {
@@ -22,8 +22,18 @@ async function bookAndPay(server, { date, time = '15:00', service = 'root-canal'
   return { code, deposit: deposit.body };
 }
 
-const cb = (ref, amount, status = 'paid') => ({ providerRef: ref, status, amountPiasters: amount });
-const sig = (ref, amount, status = 'paid') => ({ 'x-demo-signature': sign(ref, status, amount) });
+// One signed callback per (ref, status): the signature covers a timestamp, so the body
+// and the header must be built from the same instant.
+const pairs = new Map();
+function pair(ref, amount, status = 'paid') {
+  const key = `${ref}|${amount}|${status}`;
+  if (!pairs.has(key)) {
+    pairs.set(key, callback({ providerRef: ref, amountPiasters: amount, currency: 'EGP' }, status));
+  }
+  return pairs.get(key);
+}
+const cb = (ref, amount, status = 'paid') => pair(ref, amount, status).body;
+const sig = (ref, amount, status = 'paid') => pair(ref, amount, status).headers;
 
 test('a verified webhook confirms the booking and a replay changes nothing', async () => {
   const { db } = freshDb();
@@ -83,7 +93,10 @@ test('an unpaid hold expires, frees the slot and keeps the patient record', asyn
 
   const view = await server.req('GET', `/api/bookings/${code}/deposit`);
   assert.equal(view.body.deposit.state, 'expired');
-  assert.equal(db.prepare('SELECT phone FROM patients WHERE id = ?').get(booking.patient_id).phone, '01555555555');
+  // The contact lived on the booking, not on the patient register: the provisional
+  // patient row is gone and nothing was ever attached to a real person.
+  assert.equal(getBooking(db, booking.id).contact_phone, '01555555555');
+  assert.equal(db.prepare('SELECT count(*) AS c FROM patients WHERE phone = ?').get('01555555555').c, 0);
 
   const again = await server.req('POST', '/api/bookings', {
     body: { service: 'root-canal', date, time: '10:00' },

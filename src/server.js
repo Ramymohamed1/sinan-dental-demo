@@ -4,7 +4,7 @@ const { openDb } = require('./db');
 const { migrate } = require('./db/migrate');
 const { seed } = require('./db/seed');
 const { createApp } = require('./app');
-const { startReleaseSweeper } = require('./jobs/release');
+const { startReleaseSweeper, startPaymentReconciler } = require('./jobs/release');
 
 const db = openDb();
 const applied = migrate(db);
@@ -22,12 +22,14 @@ if (config.webhookSecretGenerated) {
 
 const app = createApp({ db });
 const sweeper = startReleaseSweeper(db);
+const reconciler = startPaymentReconciler(db);
 const server = app.listen(config.port, () => {
   console.log(`سنان demo listening on http://localhost:${config.port} (${config.env})`);
 });
 
 function shutdown() {
   clearInterval(sweeper);
+  clearInterval(reconciler);
   server.close(() => {
     db.close();
     process.exit(0);

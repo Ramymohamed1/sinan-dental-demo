@@ -71,11 +71,22 @@ async function startServer(db) {
   };
 }
 
-function sign(providerRef, status, amountPiasters) {
+function sign(providerRef, status, amountPiasters, currency = 'EGP', timestamp = Date.now()) {
   return crypto
     .createHmac('sha256', config.webhookSecret)
-    .update(`${providerRef}.${status}.${amountPiasters}`)
+    .update(`${providerRef}.${status}.${amountPiasters}.${currency}.${timestamp}`)
     .digest('hex');
+}
+
+/** A complete, correctly signed provider callback for one payment. */
+function callback(payment, status = 'paid', overrides = {}) {
+  const timestamp = overrides.timestamp ?? Date.now();
+  const currency = overrides.currency ?? (payment.currency || 'EGP');
+  const amountPiasters = overrides.amountPiasters ?? payment.amountPiasters;
+  return {
+    body: { providerRef: payment.providerRef, status, amountPiasters, currency, timestamp, reason: overrides.reason || null },
+    headers: { 'x-demo-signature': sign(payment.providerRef, status, amountPiasters, currency, timestamp) },
+  };
 }
 
 /** A future clinic-local date on a normal clinic day (Saturday to Thursday). */
@@ -100,4 +111,4 @@ function nextFriday(db, daysAhead = 1) {
   throw new Error('no friday');
 }
 
-module.exports = { freshDb, startServer, sign, openDate, nextFriday, config, time, dir };
+module.exports = { freshDb, startServer, sign, callback, openDate, nextFriday, config, time, dir };

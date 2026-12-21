@@ -9,7 +9,7 @@ const DEFINITIONS = {
   VALIDATION: { status: 422, retryable: false, messageAr: 'فيه بيانات ناقصة أو مش مظبوطة. راجع الحقول المعلّمة.' },
   SLOT_TAKEN: { status: 409, retryable: false, messageAr: 'الميعاد ده اتحجز قبل ما نأكده. اختار ميعاد تاني من المواعيد المتاحة.' },
   HOLD_EXPIRED: { status: 410, retryable: false, messageAr: 'مدة حجز الميعاد خلصت. اختار ميعاد جديد وكمّل الحجز.' },
-  NO_AVAILABILITY: { status: 409, retryable: false, messageAr: 'مفيش مواعيد متاحة في اليوم ده. جرّب يوم تاني أو فرع تاني.' },
+  NO_AVAILABILITY: { status: 409, retryable: false, messageAr: 'مفيش مواعيد متاحة في اليوم ده. جرّب يوم تاني.' },
   PAYMENT_FAILED: { status: 402, retryable: true, messageAr: 'الدفع ما تمش، ومفيش فلوس اتخصمت. جرّب تاني أو اختار طريقة دفع تانية.' },
   PAYMENT_PENDING: { status: 409, retryable: false, messageAr: 'الدفع لسه بيتأكد. استنى شوية وما تعملش محاولة تانية.' },
   PROVIDER_UNAVAILABLE: { status: 503, retryable: true, messageAr: 'خدمة الدفع مش متاحة دلوقتي. جرّب بعد شوية أو كلم العيادة.' },

@@ -38,9 +38,12 @@ function depositBlock(payload, view) {
   const holdOver = ['EXPIRED', 'CANCELLED'].includes(payload.status);
   const deadline = payload.holdExpiresAt
     ? holdOver
-      ? `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> — <b>خلص</b></p>`
+      ? `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> —
+           <b data-hold-state="over">خلص</b></p>`
       : `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> ·
-           <span class="num" id="remaining">${payload.holdRemainingMinutes ?? 0}</span> دقيقة باقية</p>`
+           <span class="num" id="remaining" data-hold-state="held"
+             data-hold-expires-at="${payload.holdExpiresAt}"
+             data-hold-remaining-minutes="${payload.holdRemainingMinutes ?? 0}">${payload.holdRemainingMinutes ?? 0}</span> دقيقة باقية</p>`
     : '';
   const reference = payment
     ? `<p class="muted">طريقة الدفع: ${esc(payment.method)} · مرجع العملية: <code>${esc(payment.providerRef)}</code>
@@ -51,10 +54,14 @@ function depositBlock(payload, view) {
         .map((r) => `${formatEgp(r.amountPiasters)} (${r.kind === 'automatic' ? 'تلقائي' : 'بيد الموظف'})`)
         .join(' · ')}</p>`
     : '';
+  const refundDeadline = payload.refundDeadlineDisplay
+    ? `<p class="muted">آخر ميعاد لإلغاء باسترداد كامل: <b class="num">${esc(payload.refundDeadlineDisplay)}</b></p>`
+    : '';
   return `<div class="card">
   <h2 style="margin-top:0">الإيداع</h2>
   <p><b class="num">${formatEgp(payload.depositPiasters)}</b> من أصل ${formatEgp(payload.pricePiasters)} قيمة الخدمة</p>
   ${deadline}
+  ${refundDeadline}
   ${reference}
   ${refunds}
   <div class="notice" style="margin-top:12px">

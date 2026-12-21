@@ -56,20 +56,27 @@ test('the missing Idempotency-Key is a validation error, not a booking', async (
   await server.close();
 });
 
-test('details replace the placeholder patient and normalise Arabic-Indic digits', () => {
+test('details stay on the booking: the patient register is untouched before payment', () => {
   const { db } = freshDb();
   const date = openDate(db);
   const booking = createHold(db, { serviceKey: 'consultation', date, time: '12:00' });
   const placeholder = db.prepare('SELECT * FROM patients WHERE id = ?').get(booking.patient_id);
   assert.ok(placeholder.phone.startsWith('pending:'));
 
+  // An existing patient with this phone, from an earlier visit.
+  const existing = db
+    .prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)')
+    .run('01098765432', 'نور حسن', Date.now(), Date.now()).lastInsertRowid;
+
   updateDetails(db, { bookingId: booking.id, fullName: 'نور حسن', phone: '01098765432', intake: { conditions: ['ضغط'] } });
   const after = getBooking(db, booking.id);
-  const patient = db.prepare('SELECT * FROM patients WHERE id = ?').get(after.patient_id);
-  assert.equal(patient.phone, '01098765432');
-  assert.equal(db.prepare('SELECT count(*) AS c FROM patients WHERE phone LIKE ?').get('pending:%').c, 0);
+
+  assert.equal(after.contact_phone, '01098765432', 'the contact is on the booking');
+  assert.equal(after.patient_id, booking.patient_id, 'the booking still points at its provisional row');
+  assert.notEqual(after.patient_id, existing, 'an unverified visitor never attaches to an existing patient');
   const payload = bookingPayload(db, booking.id);
   assert.equal(payload.patient.name, 'نور حسن');
+  assert.equal(payload.patient.verified, false);
 });
 
 test('cancel outside the window refunds automatically, inside it forfeits', () => {

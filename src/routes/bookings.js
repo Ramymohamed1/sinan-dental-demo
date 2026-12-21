@@ -75,6 +75,7 @@ function bookingRoutes(db) {
           serviceKey: body.service,
           date: body.date,
           time: body.time,
+          ip: req.ip,
         });
         return publicBooking(bookingPayload(db, booking.id));
       });

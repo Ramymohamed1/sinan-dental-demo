@@ -108,6 +108,7 @@ ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
     <dt>المبلغ</dt><dd class="num">${formatEgp(booking.depositPiasters)}</dd>
     <dt>آخر ميعاد للدفع</dt><dd class="num">${esc(booking.holdExpiresAtDisplay || '—')}</dd>
     <dt>سياسة الإلغاء</dt><dd>${esc(booking.policy.lines.join(' / '))}</dd>
+    <dt>آخر ميعاد لاسترداد كامل</dt><dd class="num">${esc(booking.refundDeadlineDisplay || '—')}</dd>
   </dl>
   <table>
     <thead><tr><th>الوقت</th><th>الطريقة</th><th>المبلغ</th><th>الحالة</th><th>المرجع</th></tr></thead>
