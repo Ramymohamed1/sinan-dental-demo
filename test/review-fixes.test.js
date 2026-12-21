@@ -121,3 +121,22 @@ test('a negative or non-numeric refund amount is a 422, not a 500', async () => 
   assert.equal(good.body.refund.amountPiasters, deposit.body.payment.amountPiasters);
   await server.close();
 });
+
+test('availability rejects a date that is not a real calendar day', async () => {
+  const { db } = freshDb();
+  const server = await startServer(db);
+  for (const bad of ['2026-02-30', '2026-13-45', '2026-1-1', 'garbage', "2026-12-23' OR '1'='1", '999999999999999999999']) {
+    const one = await server.req('GET', `/api/availability?service=consultation&date=${encodeURIComponent(bad)}`);
+    assert.equal(one.status, 422, `date ${bad} gave ${one.status}: ${one.text}`);
+    assert.equal(one.body.code, 'VALIDATION');
+    const strip = await server.req('GET', `/api/availability/days?service=consultation&from=${encodeURIComponent(bad)}&days=3`);
+    assert.equal(strip.status, 422, `from ${bad} gave ${strip.status}: ${strip.text}`);
+  }
+  // An omitted date still means today, and a real date still answers.
+  const today = await server.req('GET', '/api/availability?service=consultation');
+  assert.equal(today.status, 200, today.text);
+  const real = await server.req('GET', `/api/availability?service=consultation&date=${openDate(db)}`);
+  assert.equal(real.status, 200, real.text);
+  assert.ok(real.body.slots.length > 0);
+  await server.close();
+});
