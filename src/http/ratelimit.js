@@ -1,11 +1,17 @@
 'use strict';
 const { AppError } = require('./errors');
+const { clientKey } = require('./client-ip');
 
 /**
  * Small in-memory sliding-window limiter. Good enough for a single-node demo and
  * for slowing down credential stuffing; a real deployment puts this in Redis.
+ *
+ * The bucket key is the client address as Express resolved it: behind a trusted proxy
+ * that is the forwarded patient address (so two patients behind one NAT keep two
+ * buckets), and with no proxy it is the socket address (so a header cannot mint a new
+ * bucket). See src/http/client-ip.js for the rule.
  */
-function createLimiter({ windowMs = 60_000, max = 30, key = (req) => req.ip, name = 'default' } = {}) {
+function createLimiter({ windowMs = 60_000, max = 30, key = (req) => clientKey(req), name = 'default' } = {}) {
   const hits = new Map();
 
   function middleware(req, res, next) {
