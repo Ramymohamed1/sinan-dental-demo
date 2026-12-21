@@ -7,7 +7,8 @@ function requestLogger(req, res, next) {
   const started = process.hrtime.bigint();
   res.on('finish', () => {
     const ms = Number(process.hrtime.bigint() - started) / 1e6;
-    const path = req.path.replace(/\/SN-[A-Z0-9]{6}/g, '/:code');
+    // Codes are SN- plus eight symbols; matching only six left the last two in the log.
+    const path = req.path.replace(/\/SN-[A-Z0-9]{8}/g, '/:code');
     process.stdout.write(`${req.method} ${path} ${res.statusCode} ${ms.toFixed(0)}ms\n`);
   });
   next();
