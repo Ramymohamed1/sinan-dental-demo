@@ -35,8 +35,8 @@ after(async () => {
   openServers.clear();
 });
 
-async function startServer(db) {
-  const app = createApp({ db });
+async function startServer(db, conf) {
+  const app = createApp(conf ? { db, conf } : { db });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
@@ -111,4 +111,78 @@ function nextFriday(db, daysAhead = 1) {
   throw new Error('no friday');
 }
 
-module.exports = { freshDb, startServer, sign, callback, openDate, nextFriday, config, time, dir };
+/** An environment for a child process: `undefined` removes a variable outright. */
+function childEnv(overrides = {}) {
+  const env = { ...process.env };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) delete env[key];
+    else env[key] = String(value);
+  }
+  return env;
+}
+
+/** Run a snippet of Node in its own process and collect what it printed. */
+function runNode(script, { env = {}, cwd = path.join(__dirname, '..'), timeoutMs = 20_000 } = {}) {
+  return new Promise((resolve) => {
+    const child = require('node:child_process').spawn(process.execPath, ['-e', script], {
+      cwd,
+      env: childEnv(env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal, stdout, stderr });
+    });
+  });
+}
+
+/**
+ * Start the real server entry point the way a deployment does, and report whether it
+ * refused to boot (exit code + stderr) or came up and started listening.
+ */
+function bootServer(env = {}, { timeoutMs = 20_000 } = {}) {
+  return new Promise((resolve) => {
+    const child = require('node:child_process').spawn(
+      process.execPath,
+      [path.join(__dirname, '..', 'src', 'server.js')],
+      { cwd: path.join(__dirname, '..'), env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let stdout = '';
+    let stderr = '';
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (child.exitCode === null) child.kill('SIGKILL');
+      resolve({ ...result, stdout, stderr });
+    };
+    const timer = setTimeout(() => finish({ code: null, listening: /listening on/.test(stdout) }), timeoutMs);
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      if (/listening on/.test(stdout)) finish({ code: null, listening: true });
+    });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (code, signal) => finish({ code, signal, listening: false }));
+  });
+}
+
+module.exports = {
+  freshDb,
+  startServer,
+  sign,
+  callback,
+  openDate,
+  nextFriday,
+  config,
+  time,
+  dir,
+  childEnv,
+  runNode,
+  bootServer,
+};

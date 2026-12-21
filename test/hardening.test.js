@@ -6,9 +6,9 @@ const { getBooking, getBookingByCode, cancelBooking, rescheduleBooking, bookingP
 const { reconcileProcessing } = require('../src/domain/deposit');
 const { bookingCode } = require('../src/auth/passwords');
 
-async function hold(server, { date, time, service = 'root-canal', key, headers = {} }) {
+async function hold(server, { date, time, service = 'root-canal', key, phone = '01000000001', headers = {} }) {
   return server.req('POST', '/api/bookings', {
-    body: { service, date, time },
+    body: { service, date, time, phone },
     headers: { 'idempotency-key': `hold-${key}-0000001`, ...headers },
   });
 }
@@ -99,22 +99,23 @@ test('the phone cap and the address cap both stop a burst of holds', async () =>
   const date = openDate(db, 6);
   const phone = '01000000001';
 
-  const one = await hold(server, { date, time: '10:00', key: 'p1' });
-  const two = await hold(server, { date, time: '11:00', key: 'p2' });
-  const three = await hold(server, { date, time: '12:00', key: 'p3' });
-  for (const r of [one, two, three]) assert.equal(r.status, 201, JSON.stringify(r.body));
+  const one = await hold(server, { date, time: '10:00', key: 'p1', phone });
+  const two = await hold(server, { date, time: '11:00', key: 'p2', phone });
+  for (const r of [one, two]) assert.equal(r.status, 201, JSON.stringify(r.body));
+
+  // The cap is on the phone and the phone is on the hold from the first row, so the third
+  // hold for the same number is refused at the hold, not later at the details step.
+  const three = await hold(server, { date, time: '12:00', key: 'p3', phone });
+  assert.equal(three.status, 409, JSON.stringify(three.body));
+  assert.equal(three.body.code, 'CONFLICT');
 
   for (const r of [one, two]) {
     const details = await server.req('PATCH', `/api/bookings/${r.body.code}/details`, {
       body: { fullName: 'سامي عبد الله', phone },
+      headers: { 'x-booking-phone': phone },
     });
     assert.equal(details.status, 200, JSON.stringify(details.body));
   }
-  const capped = await server.req('PATCH', `/api/bookings/${three.body.code}/details`, {
-    body: { fullName: 'سامي عبد الله', phone },
-  });
-  assert.equal(capped.status, 409, JSON.stringify(capped.body));
-  assert.equal(capped.body.code, 'CONFLICT');
 
   // The address cap is checked before anything is written, so a script cannot carpet
   // the grid with holds from one machine.
@@ -135,14 +136,15 @@ test('the refund deadline decides both directions of a cancellation', async () =
   const date = openDate(db, 7);
 
   async function confirmedBooking(time, key) {
-    const r = await hold(server, { date, time, key });
+    const r = await hold(server, { date, time, key, phone: '01111111111' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     await server.req('PATCH', `/api/bookings/${r.body.code}/details`, {
       body: { fullName: 'هدى مصطفى', phone: '01111111111' },
+      headers: { 'x-booking-phone': '01111111111' },
     });
     const deposit = await server.req('POST', `/api/bookings/${r.body.code}/deposit`, {
       body: { method: 'instapay' },
-      headers: { 'idempotency-key': `pay-${key}-0000001` },
+      headers: { 'idempotency-key': `pay-${key}-0000001`, 'x-booking-phone': '01111111111' },
     });
     assert.equal(deposit.status, 201, JSON.stringify(deposit.body));
     const signed = callback(deposit.body.payment, 'paid');
@@ -188,13 +190,14 @@ test('a payment stuck in PROCESSING is re-queried, never guessed', async () => {
   const { db } = freshDb();
   const server = await startServer(db);
   const date = openDate(db, 9);
-  const r = await hold(server, { date, time: '10:00', key: 'stuck' });
+  const r = await hold(server, { date, time: '10:00', key: 'stuck', phone: '01222222222' });
   await server.req('PATCH', `/api/bookings/${r.body.code}/details`, {
     body: { fullName: 'نادر فتحي', phone: '01222222222' },
+    headers: { 'x-booking-phone': '01222222222' },
   });
   const deposit = await server.req('POST', `/api/bookings/${r.body.code}/deposit`, {
     body: { method: 'instapay' },
-    headers: { 'idempotency-key': 'pay-stuck-0000001' },
+    headers: { 'idempotency-key': 'pay-stuck-0000001', 'x-booking-phone': '01222222222' },
   });
   const processing = callback(deposit.body.payment, 'processing');
   const cb = await server.req('POST', '/api/payments/instapay/callback', {

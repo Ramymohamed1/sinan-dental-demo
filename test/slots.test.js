@@ -57,7 +57,7 @@ test('a time off the clinic grid is refused, not silently accepted', async () =>
 
   // 12:00 on Friday is before the clinic opens; the API must say so.
   const offGrid = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', date: friday, time: '12:00' },
+    body: { service: 'consultation', date: friday, time: '12:00', phone: '01000000001' },
     headers: { 'idempotency-key': 'off-grid-friday-0001' },
   });
   assert.equal(offGrid.status, 409);
@@ -66,14 +66,14 @@ test('a time off the clinic grid is refused, not silently accepted', async () =>
 
   // A time that is not on the 30 minute grid is refused too.
   const oddTime = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', date: openDate(db, 2), time: '10:17' },
+    body: { service: 'consultation', date: openDate(db, 2), time: '10:17', phone: '01000000001' },
     headers: { 'idempotency-key': 'off-grid-odd-0001' },
   });
   assert.equal(oddTime.status, 409);
 
   // And a real grid slot on the same Friday is accepted.
   const ok = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', date: friday, time: '16:00' },
+    body: { service: 'consultation', date: friday, time: '16:00', phone: '01000000001' },
     headers: { 'idempotency-key': 'on-grid-friday-0001' },
   });
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
@@ -99,7 +99,7 @@ test('the contract carries no branch selection at all', async () => {
 
   // A booking that still sends a branch is ignored, not honoured.
   const hold = await server.req('POST', '/api/bookings', {
-    body: { service: 'consultation', branch: 'geish', date: openDate(db, 2), time: '11:00' },
+    body: { service: 'consultation', branch: 'geish', date: openDate(db, 2), time: '11:00', phone: '01000000001' },
     headers: { 'idempotency-key': 'no-branch-contract-0001' },
   });
   assert.equal(hold.status, 201, JSON.stringify(hold.body));
