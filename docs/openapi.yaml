@@ -1,0 +1,267 @@
+openapi: 3.0.3
+info:
+  title: Sinan dental clinic demo API
+  version: 0.1.0
+  description: >
+    Booking, deposit and staff API for the Sinan dental clinic demo. Money is integer
+    piasters. Times are UTC epoch milliseconds plus clinic-local strings. Every error
+    uses the envelope {code, messageAr, retryable, fields?, alternatives?}.
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/catalog:
+    get:
+      summary: Clinic, branches with hours, services with deposit, doctors, treatments
+      responses:
+        '200': { description: Catalog }
+  /api/availability:
+    get:
+      summary: Slot grid for one branch, service and day
+      parameters:
+        - { name: branch, in: query, required: true, schema: { type: string }, example: gomhoria }
+        - { name: service, in: query, required: true, schema: { type: string }, example: root-canal }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Day grid with slot states available | booked | closed
+        '422': { $ref: '#/components/responses/Validation' }
+  /api/availability/days:
+    get:
+      summary: Day strip with open state and available counts
+      parameters:
+        - { name: branch, in: query, required: true, schema: { type: string } }
+        - { name: service, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: days, in: query, schema: { type: integer, default: 7 } }
+      responses:
+        '200': { description: Days }
+  /api/bookings:
+    post:
+      summary: Create a HELD hold on a slot
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, branch, date, time]
+              properties:
+                service: { type: string }
+                branch: { type: string }
+                date: { type: string, format: date }
+                time: { type: string, example: '16:30' }
+      responses:
+        '201': { description: The held booking }
+        '409': { $ref: '#/components/responses/SlotTaken' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /api/bookings/{code}:
+    get:
+      summary: Public state of a booking
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Booking }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/bookings/{code}/details:
+    patch:
+      summary: Patient details and intake
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, phone]
+              properties:
+                fullName: { type: string, minLength: 2, maxLength: 80 }
+                phone: { type: string, example: '01012345678' }
+                notes: { type: string, maxLength: 500 }
+                intake:
+                  type: object
+                  properties:
+                    chiefComplaint: { type: string }
+                    conditions: { type: array, items: { type: string } }
+                    allergies: { type: string }
+                    medications: { type: string }
+                    smoker: { type: boolean }
+                    pregnant: { type: boolean }
+      responses:
+        '200': { description: Updated booking }
+        '410': { $ref: '#/components/responses/HoldExpired' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /api/bookings/{code}/deposit:
+    post:
+      summary: Start the deposit (extends the hold once)
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [instapay, vodafone_cash, card] }
+      responses:
+        '201': { description: Payment intent with payUrl }
+        '409': { description: PAYMENT_PENDING or CONFLICT }
+        '410': { $ref: '#/components/responses/HoldExpired' }
+    get:
+      summary: Booking plus deposit state
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Booking with deposit view }
+  /api/payments/{providerRef}:
+    get:
+      summary: Payment status for polling
+      parameters:
+        - { name: providerRef, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Payment status }
+  /api/payments/{provider}/callback:
+    post:
+      summary: Provider webhook - the only path to PAID
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [instapay, vodafone_cash, card] } }
+        - { name: x-demo-signature, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [providerRef, status, amountPiasters]
+              properties:
+                providerRef: { type: string }
+                status: { type: string, enum: [paid, processing, failed] }
+                amountPiasters: { type: integer }
+      responses:
+        '200': { description: Outcome - confirmed, already_handled, failed, paid_after_expiry_* }
+        '403': { description: Bad signature }
+  /api/manage/session:
+    post:
+      summary: Open a patient manage session with code, phone and the demo code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, phone, otp]
+              properties:
+                code: { type: string }
+                phone: { type: string }
+                otp: { type: string }
+      responses:
+        '200': { description: manageToken plus booking; demo true and demoVerifyCode }
+  /api/manage/booking:
+    get:
+      summary: The patient's own booking
+      parameters:
+        - { name: x-manage-token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Booking with deposit, policy and allowed actions }
+  /api/manage/booking/cancel:
+    post:
+      summary: Cancel with the refund rule applied
+      parameters:
+        - { name: x-manage-token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Cancelled booking with refund if due }
+  /api/manage/booking/reschedule:
+    post:
+      summary: Move the booking; deposit travels with it
+      parameters:
+        - { name: x-manage-token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Moved booking }
+        '409': { $ref: '#/components/responses/SlotTaken' }
+  /api/staff/login:
+    post:
+      summary: Staff sign-in; sets the sinan_staff cookie and returns the CSRF token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: Staff, csrfToken, expiresAt }
+        '401': { description: Wrong credentials }
+  /api/staff/agenda:
+    get:
+      summary: Day agenda with booking and deposit chips (HELD excluded)
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: doctor, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Items and summary }
+        '401': { description: No session }
+  /api/staff/bookings/{code}:
+    get:
+      summary: One booking with payments, intake and allowed actions
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Staff booking view }
+  /api/staff/patients/{id}:
+    get:
+      summary: Patient file with payments and the FDI tooth chart
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Patient file }
+components:
+  responses:
+    Validation:
+      description: VALIDATION
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    SlotTaken:
+      description: SLOT_TAKEN with alternatives
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    HoldExpired:
+      description: HOLD_EXPIRED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: NOT_FOUND
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [code, messageAr, retryable]
+      properties:
+        code:
+          type: string
+          enum: [VALIDATION, SLOT_TAKEN, HOLD_EXPIRED, NO_AVAILABILITY, PAYMENT_FAILED,
+                 PAYMENT_PENDING, PROVIDER_UNAVAILABLE, RATE_LIMITED, UNAUTHORIZED,
+                 FORBIDDEN, NOT_FOUND, CONFLICT, INTERNAL]
+        messageAr: { type: string }
+        retryable: { type: boolean }
+        fields: { type: object, additionalProperties: { type: string } }
+        alternatives:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string }
+              start: { type: string }
+              doctorId: { type: integer }
