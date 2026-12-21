@@ -1,0 +1,502 @@
+'use strict';
+const crypto = require('node:crypto');
+const config = require('../config');
+const { AppError, validation } = require('../http/errors');
+const { getSettings } = require('../db/settings');
+const { computeDepositPiasters } = require('./money');
+const { bookingCode } = require('../auth/passwords');
+const { findService, findBranch, eligibleDoctors } = require('./catalog');
+const { cellsBetween, nextAvailable, slotsForDay } = require('./availability');
+const { createRefund } = require('./refund');
+const {
+  DAY,
+  localToUtc,
+  isoLocal,
+  formatLocal,
+  formatLocalDate,
+  formatLocalTime,
+  weekdayOfDateStr,
+} = require('./time');
+const { dateStr: vDate, timeStr: vTime } = require('../http/validate');
+
+const HOLDABLE = ['HELD', 'PENDING_DEPOSIT'];
+const ACTIVE = ['HELD', 'PENDING_DEPOSIT', 'CONFIRMED', 'ARRIVED', 'IN_CHAIR'];
+const TERMINAL = ['EXPIRED', 'CANCELLED', 'DONE'];
+
+function addEvent(db, bookingId, type, actor, payload = null, now = Date.now()) {
+  db.prepare('INSERT INTO booking_events (booking_id, type, actor, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(bookingId, type, actor, payload ? JSON.stringify(payload) : null, now);
+}
+
+function getBookingByCode(db, code) {
+  if (!code) return null;
+  return db.prepare('SELECT * FROM bookings WHERE code = ?').get(String(code).trim().toUpperCase());
+}
+
+function getBooking(db, id) {
+  return db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+}
+
+/**
+ * Release holds whose window passed. Idempotent, and safe inside another transaction.
+ */
+function releaseExpiredHolds(db, now = Date.now(), { bookingId = null } = {}) {
+  const rows = bookingId
+    ? db.prepare(
+        `SELECT id FROM bookings WHERE id = ? AND status IN ('HELD','PENDING_DEPOSIT')
+           AND hold_expires_at IS NOT NULL AND hold_expires_at <= ?`,
+      ).all(bookingId, now)
+    : db.prepare(
+        `SELECT id FROM bookings WHERE status IN ('HELD','PENDING_DEPOSIT')
+           AND hold_expires_at IS NOT NULL AND hold_expires_at <= ?`,
+      ).all(now);
+
+  for (const row of rows) {
+    db.prepare("UPDATE bookings SET status = 'EXPIRED', updated_at = ?, version = version + 1 WHERE id = ?")
+      .run(now, row.id);
+    db.prepare("UPDATE booking_slots SET state = 'released' WHERE booking_id = ?").run(row.id);
+    db.prepare(
+      `UPDATE payments SET status = 'FAILED', failed_at = ?, updated_at = ?, last_callback_json = ?
+        WHERE booking_id = ? AND status IN ('INITIATED','PROCESSING')`,
+    ).run(now, now, JSON.stringify({ reason: 'hold_expired' }), row.id);
+    addEvent(db, row.id, 'booking.expired', 'system', { holdExpiresAt: now }, now);
+  }
+  return rows.length;
+}
+
+function isDoctorFree(db, doctorId, cells, now) {
+  const stmt = db.prepare(
+    `SELECT 1 FROM booking_slots s JOIN bookings b ON b.id = s.booking_id
+      WHERE s.doctor_id = ? AND s.cell_start = ? AND s.state IN ('held','confirmed')
+        AND b.status IN ('HELD','PENDING_DEPOSIT','CONFIRMED','ARRIVED','IN_CHAIR','DONE')
+        AND (b.status NOT IN ('HELD','PENDING_DEPOSIT') OR b.hold_expires_at > ?)
+      LIMIT 1`,
+  );
+  return !cells.some((cell) => stmt.get(doctorId, cell, now));
+}
+
+function slotTakenError(db, { service, branch, dateStr, now }) {
+  return new AppError('SLOT_TAKEN', {
+    alternatives: nextAvailable(db, { branch, service, dateStr, now, limit: 3 }),
+  });
+}
+
+function createPlaceholderPatient(db, now) {
+  return db
+    .prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)')
+    .run(`pending:${crypto.randomUUID()}`, 'حجز مؤقت', now, now).lastInsertRowid;
+}
+
+/**
+ * Step 2 of the flow: the patient picked a slot. Holds it for hold_minutes before any
+ * personal details or payment exist.
+ */
+function createHold(db, { serviceKey, branchKey, date, time, now = Date.now() }) {
+  const service = findService(db, serviceKey);
+  const branch = findBranch(db, branchKey);
+  const fields = {};
+  if (!service) fields.service = 'الخدمة مش موجودة.';
+  if (!branch) fields.branch = 'الفرع مش موجود.';
+  const parsedDate = vDate(date, { field: 'date' });
+  const parsedTime = vTime(time, { field: 'time' });
+  Object.assign(fields, parsedDate.errors, parsedTime.errors);
+  if (Object.keys(fields).length) throw validation(fields);
+
+  const startsAt = localToUtc(parsedDate.value, parsedTime.value);
+  if (startsAt < now + config.minLeadMinutes * 60 * 1000) {
+    throw new AppError('NO_AVAILABILITY', {
+      messageAr: 'الميعاد ده فات أو قريب جدًا. اختار ميعاد بعد كده.',
+      alternatives: nextAvailable(db, { branch, service, dateStr: parsedDate.value, now, limit: 3 }),
+    });
+  }
+  if (startsAt > now + config.horizonDays * DAY) {
+    throw validation({ date: `الحجز متاح لحد ${config.horizonDays} يوم قدام.` });
+  }
+
+  // The slot has to exist in the branch's own grid: opening hours, the Friday rule, the
+  // last appointment and the service duration. Without this the API would accept a
+  // booking at 12:00 on a Friday, which the clinic is not open for.
+  const day = slotsForDay(db, { branch, service, dateStr: parsedDate.value, now });
+  const slot = day.isOpen ? day.slots.find((entry) => entry.start === parsedTime.value) : null;
+  // Grid membership is the opening-hours rule; whether a doctor is free is decided
+  // inside the transaction, and the unique index is the final word.
+  if (!slot) {
+    throw new AppError('NO_AVAILABILITY', {
+      messageAr: day.isOpen
+        ? 'الميعاد ده بره مواعيد العمل أو مش متاح للخدمة دي في اليوم ده.'
+        : 'الفرع مقفول في اليوم ده.',
+      alternatives: nextAvailable(db, { branch, service, dateStr: parsedDate.value, now, limit: 3 }),
+    });
+  }
+
+  const endsAt = startsAt + service.duration_minutes * 60 * 1000;
+  const cells = cellsBetween(startsAt, endsAt, config.slotStepMinutes);
+  const settings = getSettings(db);
+
+  const run = db.transaction(() => {
+    releaseExpiredHolds(db, now);
+    const doctors = eligibleDoctors(db, branch.id, service.id);
+    if (!doctors.length) {
+      throw new AppError('NO_AVAILABILITY', { messageAr: 'مفيش دكتور متاح للخدمة دي في الفرع ده.' });
+    }
+    const doctor = doctors.find((candidate) => isDoctorFree(db, candidate.id, cells, now));
+    if (!doctor) throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+
+    const patientId = createPlaceholderPatient(db, now);
+    const deposit = computeDepositPiasters({ pricePiasters: service.price_piasters, service, settings });
+    const holdExpiresAt = now + settings.holdMinutes * 60 * 1000;
+
+    let code = bookingCode();
+    while (db.prepare('SELECT 1 FROM bookings WHERE code = ?').get(code)) code = bookingCode();
+
+    const info = db
+      .prepare(
+        `INSERT INTO bookings (code, patient_id, service_id, doctor_id, branch_id, starts_at, ends_at,
+           duration_minutes, status, price_piasters, deposit_piasters, hold_expires_at, created_at, updated_at,
+           refund_anchor_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(code, patientId, service.id, doctor.id, branch.id, startsAt, endsAt, service.duration_minutes,
+        service.price_piasters, deposit, holdExpiresAt, now, now, startsAt);
+    const bookingId = info.lastInsertRowid;
+
+    const insertCell = db.prepare(
+      "INSERT INTO booking_slots (booking_id, doctor_id, cell_start, state) VALUES (?, ?, ?, 'held')",
+    );
+    for (const cell of cells) insertCell.run(bookingId, doctor.id, cell);
+
+    addEvent(db, bookingId, 'booking.held', 'patient', { startsAt, doctorId: doctor.id, holdExpiresAt }, now);
+    return bookingId;
+  });
+
+  try {
+    return getBooking(db, run());
+  } catch (err) {
+    if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT')) {
+      throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+    }
+    throw err;
+  }
+}
+
+/** Step 3: patient details and intake. */
+function updateDetails(db, { bookingId, fullName, phone, notes, intake, now = Date.now() }) {
+  const booking = getBooking(db, bookingId);
+  if (!booking) throw new AppError('NOT_FOUND');
+  if (booking.status === 'EXPIRED') throw new AppError('HOLD_EXPIRED');
+  if (booking.status === 'CANCELLED') throw new AppError('CONFLICT', { messageAr: 'الحجز ملغي.' });
+
+  const run = db.transaction(() => {
+    const existing = db.prepare('SELECT * FROM patients WHERE phone = ?').get(phone);
+    let patientId;
+    if (existing) {
+      patientId = existing.id;
+      if (existing.full_name !== fullName) {
+        db.prepare('UPDATE patients SET full_name = ?, updated_at = ? WHERE id = ?').run(fullName, now, patientId);
+      }
+    } else {
+      patientId = db
+        .prepare('INSERT INTO patients (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run(phone, fullName, now, now).lastInsertRowid;
+    }
+
+    const previousPatientId = booking.patient_id;
+    db.prepare('UPDATE bookings SET patient_id = ?, notes = ?, updated_at = ?, version = version + 1 WHERE id = ?')
+      .run(patientId, notes || null, now, bookingId);
+
+    if (previousPatientId !== patientId) {
+      const stillUsed = db.prepare('SELECT 1 FROM bookings WHERE patient_id = ? LIMIT 1').get(previousPatientId);
+      const previous = db.prepare('SELECT phone FROM patients WHERE id = ?').get(previousPatientId);
+      if (!stillUsed && previous && previous.phone.startsWith('pending:')) {
+        db.prepare('DELETE FROM patients WHERE id = ?').run(previousPatientId);
+      }
+    }
+
+    if (intake) {
+      db.prepare(
+        `INSERT INTO patient_intake (booking_id, chief_complaint, conditions_json, allergies, medications,
+           smoker, pregnant, notes, created_at, updated_at)
+         VALUES (@booking_id, @chief_complaint, @conditions_json, @allergies, @medications, @smoker, @pregnant,
+           @notes, @created_at, @updated_at)
+         ON CONFLICT(booking_id) DO UPDATE SET
+           chief_complaint = excluded.chief_complaint, conditions_json = excluded.conditions_json,
+           allergies = excluded.allergies, medications = excluded.medications, smoker = excluded.smoker,
+           pregnant = excluded.pregnant, notes = excluded.notes, updated_at = excluded.updated_at`,
+      ).run({
+        booking_id: bookingId,
+        chief_complaint: intake.chiefComplaint || null,
+        conditions_json: JSON.stringify(intake.conditions || []),
+        allergies: intake.allergies || null,
+        medications: intake.medications || null,
+        smoker: intake.smoker == null ? null : intake.smoker ? 1 : 0,
+        pregnant: intake.pregnant == null ? null : intake.pregnant ? 1 : 0,
+        notes: intake.notes || null,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+
+    addEvent(db, bookingId, 'booking.details', 'patient', null, now);
+  });
+
+  run();
+  return getBooking(db, bookingId);
+}
+
+/**
+ * Cancel with the clinic's refund rule:
+ *  - patient, more than the window before the appointment: automatic full refund
+ *  - patient, inside the window: deposit forfeited
+ *  - staff: always full refund (clinic-side cancellation)
+ *  - no-show: staff action, deposit forfeited
+ */
+function cancelBooking(db, { bookingId, actorType, staffId = null, reason = null, noShow = false, now = Date.now() }) {
+  const booking = getBooking(db, bookingId);
+  if (!booking) throw new AppError('NOT_FOUND');
+  if (booking.status === 'CANCELLED') throw new AppError('CONFLICT', { messageAr: 'الحجز ملغي بالفعل.' });
+  if (booking.status === 'EXPIRED') throw new AppError('HOLD_EXPIRED');
+  if (booking.status === 'DONE') throw new AppError('CONFLICT', { messageAr: 'الزيارة خلصت، مش ممكن تلغيها.' });
+
+  const settings = getSettings(db);
+  const windowMs = settings.cancelWindowHours * 60 * 60 * 1000;
+  const anchor = booking.refund_anchor_at || booking.starts_at;
+  const insideWindow = now >= anchor - windowMs;
+  const payment = db
+    .prepare("SELECT * FROM payments WHERE booking_id = ? AND status IN ('PAID','REFUND_PENDING') ORDER BY id DESC")
+    .get(bookingId);
+
+  let refund = null;
+  const run = db.transaction(() => {
+    db.prepare(
+      `UPDATE bookings SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?,
+         updated_at = ?, version = version + 1, hold_expires_at = NULL WHERE id = ?`,
+    ).run(now, noShow ? 'no_show' : reason || null, actorType, now, bookingId);
+    db.prepare("UPDATE booking_slots SET state = 'released' WHERE booking_id = ?").run(bookingId);
+    db.prepare(
+      `UPDATE payments SET status = 'FAILED', failed_at = ?, updated_at = ?, last_callback_json = ?
+        WHERE booking_id = ? AND status IN ('INITIATED','PROCESSING')`,
+    ).run(now, now, JSON.stringify({ reason: 'cancelled_before_payment' }), bookingId);
+
+    const refundDue = payment && (actorType === 'staff' || !insideWindow) && !noShow;
+    if (refundDue) {
+      refund = createRefund(db, {
+        payment,
+        bookingId,
+        amountPiasters: payment.amount_piasters,
+        kind: actorType === 'staff' ? 'manual' : 'automatic',
+        reason: noShow ? 'no_show' : insideWindow ? 'cancelled_inside_window_by_staff' : 'cancelled_outside_window',
+        actor: actorType === 'staff' ? `staff:${staffId}` : 'patient',
+        staffId,
+        idempotencyKey: `cancel:${bookingId}`,
+        now,
+      }).refund;
+    }
+
+    addEvent(db, bookingId, 'booking.cancelled', actorType, {
+      reason: noShow ? 'no_show' : reason || null,
+      insideWindow,
+      refund: refund ? { id: refund.id, amountPiasters: refund.amount_piasters, kind: refund.kind } : null,
+    }, now);
+  });
+
+  run();
+  return { booking: getBooking(db, bookingId), refund };
+}
+
+/**
+ * Move a booking to a new slot. New cells are taken and old cells released in one
+ * transaction, so the patient never holds two slots or none. The deposit travels
+ * with the booking.
+ */
+function rescheduleBooking(db, { bookingId, date, time, actorType, staffId = null, now = Date.now() }) {
+  const booking = getBooking(db, bookingId);
+  if (!booking) throw new AppError('NOT_FOUND');
+  if (booking.status === 'EXPIRED') throw new AppError('HOLD_EXPIRED');
+  if (TERMINAL.includes(booking.status)) throw new AppError('CONFLICT', { messageAr: 'الحجز مش قابل للتعديل.' });
+
+  const settings = getSettings(db);
+  if (actorType === 'patient' && now >= booking.starts_at - config.rescheduleMinLeadMinutes * 60 * 1000) {
+    throw new AppError('FORBIDDEN', {
+      messageAr: 'تعديل الميعاد بيقف قبل الميعاد بساعتين. كلم العيادة وهي تعدله لك.',
+    });
+  }
+
+  const parsedDate = vDate(date, { field: 'date' });
+  const parsedTime = vTime(time, { field: 'time' });
+  if (Object.keys(parsedDate.errors).length || Object.keys(parsedTime.errors).length) {
+    throw validation({ ...parsedDate.errors, ...parsedTime.errors });
+  }
+
+  const service = db.prepare('SELECT * FROM services WHERE id = ?').get(booking.service_id);
+  const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(booking.branch_id);
+  const startsAt = localToUtc(parsedDate.value, parsedTime.value);
+  if (startsAt < now + config.minLeadMinutes * 60 * 1000) {
+    throw validation({ time: 'الميعاد الجديد لازم يكون بعد كده شوية.' });
+  }
+  const endsAt = startsAt + booking.duration_minutes * 60 * 1000;
+  const cells = cellsBetween(startsAt, endsAt, config.slotStepMinutes);
+
+  const run = db.transaction(() => {
+    releaseExpiredHolds(db, now);
+    const doctors = eligibleDoctors(db, branch.id, service.id);
+    const sameDoctor = doctors.find((d) => d.id === booking.doctor_id);
+    const doctor =
+      (sameDoctor && isDoctorFree(db, booking.doctor_id, cells, now) ? sameDoctor : null) ||
+      doctors.find((candidate) => isDoctorFree(db, candidate.id, cells, now));
+    if (!doctor) throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+
+    const previousStart = booking.starts_at;
+    db.prepare("UPDATE booking_slots SET state = 'released' WHERE booking_id = ?").run(bookingId);
+    const insertCell = db.prepare(
+      'INSERT INTO booking_slots (booking_id, doctor_id, cell_start, state) VALUES (?, ?, ?, ?)',
+    );
+    const cellState = ['CONFIRMED', 'ARRIVED', 'IN_CHAIR'].includes(booking.status) ? 'confirmed' : 'held';
+    for (const cell of cells) insertCell.run(bookingId, doctor.id, cell, cellState);
+
+    const holdExpiresAt = HOLDABLE.includes(booking.status) ? now + settings.holdMinutes * 60 * 1000 : null;
+    const anchor = Math.min(booking.refund_anchor_at || booking.starts_at, startsAt);
+    db.prepare(
+      `UPDATE bookings SET starts_at = ?, ends_at = ?, doctor_id = ?, hold_expires_at = ?,
+         hold_extended = 0, updated_at = ?, version = version + 1, refund_anchor_at = ? WHERE id = ?`,
+    ).run(startsAt, endsAt, doctor.id, holdExpiresAt, now, anchor, bookingId);
+
+    addEvent(db, bookingId, 'booking.rescheduled', actorType, { from: previousStart, to: startsAt, doctorId: doctor.id }, now);
+  });
+
+  try {
+    run();
+  } catch (err) {
+    if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT')) {
+      throw slotTakenError(db, { service, branch, dateStr: parsedDate.value, now });
+    }
+    throw err;
+  }
+  return getBooking(db, bookingId);
+}
+
+/** The single payload shape the front end and the pages both read. */
+function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
+  const row = db
+    .prepare(
+      `SELECT b.*, s.slug AS service_slug, s.title_ar AS service_title, s.note_ar AS service_note,
+              br.slug AS branch_slug, br.name_ar AS branch_name, br.address_ar AS branch_address,
+              br.phone AS branch_phone, d.name_ar AS doctor_name, d.specialty_ar AS doctor_specialty,
+              p.full_name AS patient_name, p.phone AS patient_phone, p.id AS patient_id
+         FROM bookings b
+         JOIN services s ON s.id = b.service_id
+         JOIN branches br ON br.id = b.branch_id
+         JOIN doctors d ON d.id = b.doctor_id
+         JOIN patients p ON p.id = b.patient_id
+        WHERE b.id = ?`,
+    )
+    .get(bookingId);
+  if (!row) return null;
+
+  const settings = getSettings(db);
+  const payment = db.prepare('SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1').get(bookingId);
+  const refunds = db.prepare('SELECT * FROM refunds WHERE booking_id = ? ORDER BY id').all(bookingId);
+  const events = db
+    .prepare('SELECT type, actor, payload_json, created_at FROM booking_events WHERE booking_id = ? ORDER BY id')
+    .all(bookingId)
+    .map((e) => ({
+      type: e.type,
+      actor: e.actor,
+      payload: e.payload_json ? JSON.parse(e.payload_json) : null,
+      at: new Date(e.created_at).toISOString(),
+    }));
+
+  const windowMs = settings.cancelWindowHours * 60 * 60 * 1000;
+  const anchor = row.refund_anchor_at || row.starts_at;
+  const insideWindow = now >= anchor - windowMs;
+  const paid = payment && ['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(payment.status);
+
+  return {
+    id: row.id,
+    code: row.code,
+    status: row.status,
+    version: row.version,
+    startsAtUtc: row.starts_at,
+    startsAtLocal: isoLocal(row.starts_at),
+    endsAtUtc: row.ends_at,
+    endsAtLocal: isoLocal(row.ends_at),
+    startsAtDisplay: formatLocal(row.starts_at),
+    dateDisplay: formatLocalDate(row.starts_at),
+    timeDisplay: formatLocalTime(row.starts_at),
+    weekday: weekdayOfDateStr(isoLocal(row.starts_at).slice(0, 10)),
+    durationMinutes: row.duration_minutes,
+    pricePiasters: row.price_piasters,
+    depositPiasters: row.deposit_piasters,
+    holdExpiresAt: row.hold_expires_at,
+    holdExpiresAtDisplay: row.hold_expires_at ? formatLocalTime(row.hold_expires_at) : null,
+    holdRemainingMinutes: row.hold_expires_at ? Math.max(0, Math.round((row.hold_expires_at - now) / 60000)) : null,
+    service: {
+      id: row.service_id,
+      slug: row.service_slug,
+      titleAr: row.service_title,
+      noteAr: row.service_note,
+      durationMinutes: row.duration_minutes,
+      pricePiasters: row.price_piasters,
+    },
+    branch: {
+      id: row.branch_id,
+      slug: row.branch_slug,
+      nameAr: row.branch_name,
+      addressAr: row.branch_address,
+      phone: row.branch_phone,
+    },
+    doctor: { id: row.doctor_id, nameAr: row.doctor_name, specialtyAr: row.doctor_specialty },
+    patient: { id: row.patient_id, name: row.patient_name, phone: row.patient_phone },
+    payment: payment
+      ? {
+          id: payment.id,
+          provider: payment.provider,
+          method: payment.method,
+          amountPiasters: payment.amount_piasters,
+          status: payment.status,
+          providerRef: payment.provider_ref,
+          createdAt: new Date(payment.created_at).toISOString(),
+          paidAt: payment.paid_at ? new Date(payment.paid_at).toISOString() : null,
+          verifiedVia: payment.verified_via,
+        }
+      : null,
+    refunds: refunds.map((r) => ({
+      id: r.id,
+      amountPiasters: r.amount_piasters,
+      kind: r.kind,
+      reason: r.reason,
+      createdAt: new Date(r.created_at).toISOString(),
+    })),
+    refundAnchorAt: anchor,
+    policy: {
+      textAr: settings.policyTextAr,
+      lines: settings.policyLines,
+      cancelWindowHours: settings.cancelWindowHours,
+      insideWindow,
+      depositRefundable: !!paid && !insideWindow,
+    },
+    actions: {
+      canCancel: !TERMINAL.includes(row.status),
+      canReschedule:
+        !TERMINAL.includes(row.status) &&
+        now < row.starts_at - config.rescheduleMinLeadMinutes * 60 * 1000,
+      canPay: ['HELD', 'PENDING_DEPOSIT'].includes(row.status) && (!payment || payment.status !== 'PAID'),
+    },
+    events,
+  };
+}
+
+module.exports = {
+  ACTIVE,
+  TERMINAL,
+  HOLDABLE,
+  addEvent,
+  getBooking,
+  getBookingByCode,
+  releaseExpiredHolds,
+  createHold,
+  updateDetails,
+  cancelBooking,
+  rescheduleBooking,
+  bookingPayload,
+  isDoctorFree,
+};
