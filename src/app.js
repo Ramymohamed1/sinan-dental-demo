@@ -19,6 +19,31 @@ function createApp({ db, conf = config } = {}) {
   app.set('trust proxy', true);
 
   app.use(requestLogger);
+
+  // Baseline browser protections. The pages carry inline styles and small inline scripts,
+  // so the policy allows those; everything else stays on this origin.
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+        "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    if (conf.isProd) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    next();
+  });
+
+  // Anything that can carry a patient's name, phone, intake or deposit state must not sit
+  // in a browser or shared cache. The public catalog is the only thing worth caching.
+  const PRIVATE = [/^\/api\/staff\b/, /^\/api\/manage\b/, /^\/api\/bookings\/[^/]+\/deposit$/, /^\/api\/payments\/[^/]+$/, /^\/staff\b/, /^\/b\//];
+  app.use((req, res, next) => {
+    if (PRIVATE.some((re) => re.test(req.path))) res.setHeader('Cache-Control', 'no-store');
+    else if (req.path === '/api/catalog' || req.path === '/api/policy') res.setHeader('Cache-Control', 'public, max-age=60');
+    next();
+  });
   // Webhooks are verified against the raw body, so they bypass the JSON parser.
   app.use('/api/payments/:provider/callback', express.raw({ type: '*/*', limit: '64kb' }));
   app.use(express.json({ limit: '100kb' }));
