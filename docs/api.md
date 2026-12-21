@@ -48,24 +48,43 @@ day. Each slot: `start`, `startUtc`, `state` (`available` | `booked` | `closed`)
 
 ## Booking
 
+### Reaching a booking: the code and the phone
+
+A booking code is printed in links and can end up in a browser history, a screenshot or a
+log line, so on its own it opens nothing. Every code-scoped request must also carry the
+phone number on the booking, in the `X-Booking-Phone` header (a `GET` may pass `?phone=`).
+
+A wrong code, a wrong phone and no phone at all answer the same `404 NOT_FOUND` with the
+same body, so a caller cannot use the answer to learn whether a code exists. The phone is
+normalised before comparison (`+20`, `0020`, spaces and dashes are accepted), and it is
+stored on the booking from the moment the hold is created.
+
 `POST /api/bookings` — header `Idempotency-Key` (8+ chars) required.
-Body `{ service, date, time }`. Creates the HELD hold and returns the public booking,
-which carries the clinic block rather than a branch. Replaying the same key with the same body returns the same booking and sets
-`Idempotency-Replayed: true`.
+Body `{ service, date, time, phone }`. `phone` is required: it is the second factor for
+every later call on this booking. Creates the HELD hold and returns the public booking,
+which carries the clinic block rather than a branch. Replaying the same key with the same
+body returns the same booking and sets `Idempotency-Replayed: true`. A third open hold for
+one phone is refused with `CONFLICT`.
 
-`GET /api/bookings/:code` — public state of a booking (no patient identity).
+`GET /api/bookings/:code` — public state of a booking (no patient identity). Needs
+`X-Booking-Phone`.
 
-`PATCH /api/bookings/:code/details` — `{ fullName, phone, notes?, intake? }`. Replaces
-the provisional patient with the real one and stores the intake form.
+`PATCH /api/bookings/:code/details` — `{ fullName, phone, notes?, intake? }`. Needs
+`X-Booking-Phone` with the phone currently on the booking; `body.phone` is the number the
+booking keeps from then on (so a mistyped digit can be corrected). Stores the details and
+the intake form on the booking; the patient register is still untouched until the deposit
+is confirmed.
 
-`POST /api/bookings/:code/deposit` — header `Idempotency-Key` required.
+`POST /api/bookings/:code/deposit` — headers `Idempotency-Key` and `X-Booking-Phone`.
 Body `{ method: "instapay" | "vodafone_cash" | "card" }`. Returns the payment and the
 `payUrl` of the demo provider page. Extends the hold once.
 
-`GET /api/bookings/:code/deposit` — booking plus `deposit: { state, icon, labelAr,
-sentenceAr, amountPiasters, deadline, remainingMinutes }`.
+`GET /api/bookings/:code/deposit` — `X-Booking-Phone` required. Booking plus
+`deposit: { state, icon, labelAr, sentenceAr, amountPiasters, deadline, remainingMinutes }`.
 
-`GET /api/payments/:providerRef` — payment status for polling.
+`GET /api/payments/:providerRef` — payment status for polling. The reference is a random
+24-hex-character value minted per payment; it is a bearer token for that one payment, not a
+way to reach a booking by code.
 
 `POST /api/payments/:provider/callback` — provider webhook. Raw body, HMAC in
 `x-demo-signature`. This is the only path to PAID.
@@ -87,8 +106,12 @@ deadline, deadlineDisplay, remainingMinutes }` and `state` is one of `pending`,
 
 ## Patient manage
 
-`POST /api/manage/session` — `{ code, phone, otp }`. The demo verification code is fixed
-and returned as `demoVerifyCode` with `demo: true`. Response carries `manageToken`.
+`POST /api/manage/session` — `{ code, phone, otp }`. The code and the phone are checked
+together, and a wrong pair answers the same 404 as an unknown code. The demo verification
+code is fixed and returned as `demoVerifyCode` with `demo: true`; in production neither
+field is sent and the process refuses to start with the demo code `1234` in force.
+Response carries `manageToken`, which is bound to that one booking: it cannot read, pay,
+cancel or move another booking whose code it is pointed at.
 
 `GET /api/manage/booking` — header `x-manage-token`.
 `POST /api/manage/booking/cancel` — `{ reason? }`.
