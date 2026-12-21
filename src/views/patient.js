@@ -262,7 +262,7 @@ ${PICKER_JS}`;
   return page({ title: `حجز ${payload.code}`, body });
 }
 
-function verifyPage({ code, error = null }) {
+function verifyPage({ code, error = null, demo = true }) {
   const body = `
 <h1 class="ph1">افتح حجزك</h1>
 <p class="psub">اكتب كود الحجز ورقم الموبايل اللي حجزت بيه.</p>
@@ -272,7 +272,7 @@ ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
   <input id="phone" name="phone" type="tel" dir="ltr" inputmode="tel" placeholder="01X XXXX XXXX" required>
   <label for="otp">كود التحقق</label>
   <input id="otp" name="otp" dir="ltr" inputmode="numeric" placeholder="1234" required>
-  <p class="hint">كود التحقق في النسخة التجريبية ثابت: <span class="num">1234</span>، وبيتبعت فعليًا في النسخة الحقيقية.</p>
+  ${demo ? '<p class="hint">كود التحقق في النسخة التجريبية ثابت: <span class="num">1234</span>، وبيتبعت فعليًا في النسخة الحقيقية.</p>' : ''}
   <button class="btn" type="submit" style="margin-top:12px">افتح الحجز</button>
 </form>`;
   return page({ title: 'افتح حجزك', body });

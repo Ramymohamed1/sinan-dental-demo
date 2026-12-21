@@ -1,7 +1,7 @@
 /* سنان — booking adapter.
    The only file that knows the API's paths and its field names. Bound to the
    shapes published in docs/api.md and docs/openapi.yaml of the demo backend
-   (tag v0.1.0-demo). Everything the pages render comes through here.
+   (tag v0.1.1-demo). Everything the pages render comes through here.
 
    Live mode: the page is served over http(s), so the API is same-origin, or
    <meta name="api-base" content="https://host"> points somewhere else.
@@ -209,23 +209,28 @@
         .then(N.slots);
     },
 
+    /* The phone travels with the hold: it is the second factor for every later call on
+       this booking, so the booking must carry it from the first row. */
     hold: function (b) {
-      return request('POST', EP.bookings, { service: b.service, date: b.date, time: b.time },
+      return request('POST', EP.bookings, { service: b.service, date: b.date, time: b.time, phone: b.phone },
                      { 'Idempotency-Key': b.key }).then(N.booking);
     },
 
+    /* X-Booking-Phone proves access; body.phone is the number the booking keeps. */
     details: function (code, d) {
       return request('PATCH', EP.details.replace('{code}', encodeURIComponent(code)),
-                     { fullName: d.fullName, phone: d.phone, notes: d.notes || undefined }).then(N.booking);
+                     { fullName: d.fullName, phone: d.phone, notes: d.notes || undefined },
+                     { 'X-Booking-Phone': d.accessPhone || d.phone }).then(N.booking);
     },
 
-    deposit: function (code, method) {
+    deposit: function (code, method, phone) {
       return request('POST', EP.deposit.replace('{code}', encodeURIComponent(code)),
-                     { method: method }, { 'Idempotency-Key': uid() });
+                     { method: method }, { 'Idempotency-Key': uid(), 'X-Booking-Phone': phone });
     },
 
-    depositState: function (code) {
-      return request('GET', EP.deposit.replace('{code}', encodeURIComponent(code))).then(N.deposit);
+    depositState: function (code, phone) {
+      return request('GET', EP.deposit.replace('{code}', encodeURIComponent(code)),
+                     null, { 'X-Booking-Phone': phone }).then(N.deposit);
     },
 
     payment: function (ref) {
