@@ -48,6 +48,11 @@ const config = {
   webhookSecret: generatedSecret ? crypto.randomBytes(32).toString('hex') : webhookSecret,
   webhookSecretGenerated: generatedSecret,
   releaseSweepSeconds: int(env.RELEASE_SWEEP_SECONDS, 60),
+  maxActiveHoldsPerPhone: int(env.MAX_ACTIVE_HOLDS_PER_PHONE, 2),
+  maxActiveHoldsPerIp: int(env.MAX_ACTIVE_HOLDS_PER_IP, 5),
+  webhookToleranceSeconds: int(env.WEBHOOK_TOLERANCE_SECONDS, 300),
+  reconcileAfterMinutes: int(env.RECONCILE_AFTER_MINUTES, 10),
+  reconcileSweepSeconds: int(env.RECONCILE_SWEEP_SECONDS, 120),
   seedDemo: bool(env.SEED_DEMO, true),
   demoStaffPassword: env.DEMO_STAFF_PASSWORD || null,
 };
