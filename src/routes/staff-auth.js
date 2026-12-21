@@ -2,7 +2,7 @@
 const express = require('express');
 const { unauthorized } = require('../http/errors');
 const { createLimiter } = require('../http/ratelimit');
-const { verifyPassword } = require('../auth/passwords');
+const { verifyPassword, hashPassword, needsRehash } = require('../auth/passwords');
 const {
   createSession,
   destroySession,
@@ -23,6 +23,13 @@ function staffAuthRoutes(db) {
     if (!row || !verifyPassword(password, row.password_hash)) {
       audit(db, { actorType: 'staff', actorId: email, action: 'staff.login_failed', entity: 'staff' });
       return null;
+    }
+    // The hash carries its own cost, so a password made under the old scrypt settings
+    // still verifies. Now that the password has proved itself, rewrite it at today's cost;
+    // this is the whole migration, and it can never lock anyone out.
+    if (needsRehash(row.password_hash)) {
+      db.prepare('UPDATE staff SET password_hash = ? WHERE id = ?').run(hashPassword(password), row.id);
+      audit(db, { actorType: 'staff', actorId: row.id, action: 'staff.password_rehashed', entity: 'staff', entityId: row.id });
     }
     const session = createSession(db, row.id);
     audit(db, { actorType: 'staff', actorId: row.id, action: 'staff.login', entity: 'staff', entityId: row.id });
