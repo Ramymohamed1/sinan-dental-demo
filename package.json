@@ -1,0 +1,26 @@
+{
+  "name": "dental-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sinan dental clinic demo: booking engine, deposit flow and staff screens (Node.js + Express + SQLite)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node src/db/migrate.js",
+    "seed": "node src/db/seed.js",
+    "reset": "node scripts/dev-reset.js",
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch",
+    "secret-scan": "bash scripts/secret-scan.sh",
+    "demo:expire": "node scripts/demo-expire.js",
+    "demo:pay": "node scripts/demo-pay.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^4.21.2"
+  }
+}
