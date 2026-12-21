@@ -15,10 +15,10 @@ function agendaPage({ agenda, staff, csrfToken, prevDate, nextDate, doctors = []
   const rows = agenda.items
     .map(
       (item) => `<tr>
-  <td class="num">${esc(item.time)}</td>
+  <td class="num"><bdi>${esc(item.time)}</bdi></td>
   <td>${chip(item.statusLabel, item.status === 'CANCELLED' || item.status === 'EXPIRED' ? 'bad' : item.status === 'DONE' ? 'ok' : '')}
       <div class="muted">${esc(item.code)}</div></td>
-  <td>${chip(`${item.deposit.icon} ${item.deposit.labelAr}`, item.deposit.tone)}
+  <td>${chip(item.deposit.labelAr, item.deposit.tone)}
       <div class="muted num">${formatEgp(item.depositPiasters)} · ${esc(item.paymentMethod || 'مفيش دفع')}</div></td>
   <td><a href="/staff/bookings/${esc(item.code)}">${esc(item.patient)}</a><div class="muted" dir="ltr">${esc(item.phone)}</div></td>
   <td>${esc(item.service)}<div class="muted">${esc(item.doctor)}</div></td>
@@ -85,7 +85,7 @@ ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
 ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
 <div class="row" style="justify-content:space-between">
   <h1>حجز ${esc(booking.code)}</h1>
-  <div class="row">${chip(booking.statusLabel)} ${chip(`${booking.deposit.icon} ${booking.deposit.labelAr}`, booking.deposit.tone)}</div>
+  <div class="row">${chip(booking.statusLabel)} ${chip(booking.deposit.labelAr, booking.deposit.tone)}</div>
 </div>
 <p class="muted">${esc(booking.dateDisplay)} · ${esc(booking.timeDisplay)} · ${booking.durationMinutes} دقيقة</p>
 
@@ -102,7 +102,7 @@ ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
 
 <div class="card">
   <h2 style="margin-top:0">الإيداع</h2>
-  <p>${chip(`${booking.deposit.icon} ${booking.deposit.labelAr}`, booking.deposit.tone)}</p>
+  <p>${chip(booking.deposit.labelAr, booking.deposit.tone)}</p>
   <p>${esc(booking.deposit.sentenceAr)}</p>
   <dl>
     <dt>المبلغ</dt><dd class="num">${formatEgp(booking.depositPiasters)}</dd>
