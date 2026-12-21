@@ -243,7 +243,7 @@ function seed(db, { staffPassword } = {}) {
           bookingId,
           deposit,
           spec.refund_kind || 'automatic',
-          'إلغاء قبل الميعاد بأكتر من ٢٤ ساعة',
+          'إلغاء قبل الميعاد بأكتر من 24 ساعة',
           'system',
           `seed-refund-${seq}`,
           now - 600 * 1000,

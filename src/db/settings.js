@@ -17,8 +17,8 @@ function defaults() {
     hold_minutes: String(config.holdMinutes),
     cancel_window_hours: String(config.cancelWindowHours),
     policy_text_ar:
-      'الإيداع بيترجع كامل لو ألغيت قبل الميعاد بأكتر من ٢٤ ساعة.\n' +
-      'الإلغاء في آخر ٢٤ ساعة أو عدم الحضور بيتحسب الإيداع.',
+      'الإيداع بيترجع كامل لو ألغيت قبل الميعاد بأكتر من 24 ساعة.\n' +
+      'الإلغاء في آخر 24 ساعة أو عدم الحضور بيتحسب الإيداع.',
     demo_verify_code: '1234',
   };
 }

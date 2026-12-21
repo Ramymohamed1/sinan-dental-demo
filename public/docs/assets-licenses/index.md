@@ -8,8 +8,8 @@
 عشان كده صور الأطباء دي صور ستوك لناس حقيقيين، مش أطباء العيادة، والموقع بيقول ده صريح
 في `README.md`. ومن غير أي إسناد مطبوع جوه الصفحات، الإسناد كله متسجل هنا.
 
-تاريخ التنزيل لكل الصور: **٢١ ديسمبر ٢٠٢٦** (2026-12-21).
-كل الملفات نزلت بعرض ١٢٠٠ بكسل. الملفين المعلّمين «قص ٢:٣» اتنزّلوا مقصوصين ١٢٠٠×١٨٠٠
+تاريخ التنزيل لكل الصور: **21 ديسمبر 2026** (2026-12-21).
+كل الملفات نزلت بعرض 1200 بكسل. الملفين المعلّمين «قص 2:3» اتنزّلوا مقصوصين 1200×1800
 من نفس صفحة المصدر.
 
 ## صور الخدمات والباند
@@ -34,13 +34,13 @@
 | `doc-noha.jpg` | د. نهى درويش | <https://www.pexels.com/photo/18828746/> | Tessy Agbonome | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
 | `doc-salma.jpg` | د. سلمى حجازي | <https://www.pexels.com/photo/31043313/> | Manuel Toledo | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
 | `doc-karim.jpg` | د. كريم بدوي | <https://www.pexels.com/photo/32160037/> | Daniil Kondrashin | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
-| `doc-iman.jpg` | د. إيمان جابر (قص ٢:٣) | <https://www.pexels.com/photo/7904406/> | Anna Tarazevich | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
-| `doc-mostafa.jpg` | د. مصطفى عبد الله (قص ٢:٣) | <https://www.pexels.com/photo/6762870/> | Usman Yousaf | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
+| `doc-iman.jpg` | د. إيمان جابر (قص 2:3) | <https://www.pexels.com/photo/7904406/> | Anna Tarazevich | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
+| `doc-mostafa.jpg` | د. مصطفى عبد الله (قص 2:3) | <https://www.pexels.com/photo/6762870/> | Usman Yousaf | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
 | `doc-youssef.jpg` | د. يوسف كامل | <https://www.pexels.com/photo/15962798/> | Tran Nhu Tuan | Pexels License — <https://www.pexels.com/license/> | 2026-12-21 |
 
 ## اللي لسه فاضي
 
-`reviews.html` — أربع حالات قبل/بعد، ٨ مربعات، لسه مكانها فاضي ومكتوب عليها «صورة عينة».
+`reviews.html` — أربع حالات قبل/بعد، 8 مربعات، لسه مكانها فاضي ومكتوب عليها «صورة عينة».
 مفيش صورة ستوك تصلح تحل مكان «نتيجة حالة»: الحالة لازم تيجي من العيادة بموافقة المريض.
 لما العيادة تبعت صورها، تتحط في نفس المقاسات دي وتتسجل في جدول جديد هنا.
 

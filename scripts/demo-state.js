@@ -82,12 +82,19 @@ switch (state) {
     expireHold();
     result = sendCallback('paid');
     break;
-  case 'cancelled':
-    // Paid, then cancelled inside the refund window: the deposit is forfeited.
+  case 'cancelled': {
+    // Paid, then the refund deadline passed, then cancelled inside the window: the
+    // deposit is forfeited. The times are moved so the three events still read in the
+    // order they would really happen - a demo may compress time, it may not reverse it.
     sendCallback('paid');
-    db.prepare('UPDATE bookings SET refund_deadline_at = ? WHERE id = ?').run(Date.now() - 60 * 1000, booking.id);
+    const now = Date.now();
+    db.prepare('UPDATE payments SET paid_at = ?, created_at = ? WHERE booking_id = ?')
+      .run(now - 2 * 24 * 60 * 60 * 1000, now - 2 * 24 * 60 * 60 * 1000, booking.id);
+    db.prepare('UPDATE bookings SET created_at = ?, refund_deadline_at = ? WHERE id = ?')
+      .run(now - 3 * 24 * 60 * 60 * 1000, now - 60 * 60 * 1000, booking.id);
     result = cancelBooking(db, { bookingId: booking.id, actorType: 'patient' });
     break;
+  }
   case 'refunded':
     // Paid, then cancelled outside the refund window: the deposit comes back.
     sendCallback('paid');

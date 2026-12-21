@@ -667,8 +667,14 @@ def main():
     shutil.copy(os.path.join(ROOT, 'site3.css'), os.path.join(OUT, 'assets', 'site3.css'))
     for js in ('api.js', 'booking.js'):
         shutil.copy(os.path.join(ROOT, js), os.path.join(OUT, 'assets', js))
-    shutil.copy(os.path.expanduser('~/dl/fonts/cairo.css'),
-                os.path.join(OUT, 'assets', 'fonts3.css'))
+    # The Cairo face is part of the site's own assets (site/fonts3.css, base64 woff2), so a
+    # fresh clone can rebuild the site without anything from anyone's home directory.
+    font_src = os.path.join(ROOT, 'fonts3.css')
+    if not os.path.exists(font_src):
+        font_src = os.path.expanduser('~/dl/fonts/cairo.css')
+    if not os.path.exists(font_src):
+        raise SystemExit('site/fonts3.css is missing: the site cannot be rebuilt without its font')
+    shutil.copy(font_src, os.path.join(OUT, 'assets', 'fonts3.css'))
     img_src = os.path.join(ROOT, 'img')
     if os.path.isdir(img_src):
         shutil.copytree(img_src, os.path.join(OUT, 'assets', 'img'))

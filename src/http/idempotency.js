@@ -10,7 +10,7 @@ function hashRequest(body) {
 function readKey(req) {
   const key = req.get('idempotency-key');
   if (!key || key.length < 8 || key.length > 200) {
-    throw validation({ 'Idempotency-Key': 'لازم تبعت Idempotency-Key (٨ حروف على الأقل) مع الطلب ده.' });
+    throw validation({ 'Idempotency-Key': 'لازم تبعت Idempotency-Key (8 حروف على الأقل) مع الطلب ده.' });
   }
   return key;
 }

@@ -4,7 +4,7 @@ const { page, esc } = require('./layout');
 function loginPage({ error = null } = {}) {
   const body = `
 <h1>دخول فريق العيادة</h1>
-<p class="muted">الجلسة بتفضل مفتوحة ١٢ ساعة. الحسابات دي تجريبية.</p>
+<p class="muted">الجلسة بتفضل مفتوحة 12 ساعة. الحسابات دي تجريبية.</p>
 ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
 <form method="post" action="/staff/login">
   <label for="email">الإيميل</label>

@@ -274,7 +274,7 @@ ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
 <p class="muted" dir="ltr">${esc(file.patient.phone)}</p>
 
 <h2>خريطة الأسنان (FDI)</h2>
-<p class="muted">ترقيم FDI مش معكوس: الربع ١ أعلى يمين المريض ونايم في مكانه. الخريطة دي جديدة في المشروع ومحتاجة مراجعة من دكتور.</p>
+<p class="muted">ترقيم FDI مش معكوس: الربع 1 أعلى يمين المريض ونايم في مكانه. الخريطة دي جديدة في المشروع ومحتاجة مراجعة من دكتور.</p>
 ${toothGrid(file.toothChart)}
 ${
   canChart

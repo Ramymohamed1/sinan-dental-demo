@@ -194,10 +194,16 @@ it.
 
 Why one rule rather than a rule per screen: Arabic-Indic digits are a different Unicode
 class from Latin digits, and inside an RTL cell the class boundary is where a number gets
-split, so "٠٣:٠٠" can paint with its leading zero detached and read as a different time at
+split, so "03:00" written in Arabic-Indic digits can paint with its leading zero detached and
+read as a different time at
 native pixels even though the text is correct. A single convention means a new screen
 cannot invent the bug again, and the patient page - the surface a customer pays on - is the
 one that has been correct since it was built.
+
+The rule covers static copy as well as interpolated values. Policy text, banner sentences,
+error messages and the demo walkthrough are copy: a "24 hours" written with Arabic-Indic
+digits in a template is the same defect as a formatted time, and it is the harder one to
+notice because nothing computes it. When you add a number to a sentence, type it in Latin.
 
 ## Contention
 

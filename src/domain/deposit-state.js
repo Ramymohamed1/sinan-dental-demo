@@ -42,7 +42,7 @@ const STATES = {
   forfeited: {
     icon: 'alert',
     labelAr: 'الإيداع محتجز',
-    sentenceAr: 'الإلغاء كان في آخر ٢٤ ساعة أو عدم حضور، فالإيداع بيتحسب.',
+    sentenceAr: 'الإلغاء كان في آخر 24 ساعة أو عدم حضور، فالإيداع بيتحسب.',
   },
   refunded: {
     icon: 'refund',
