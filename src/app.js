@@ -16,7 +16,10 @@ function createApp({ db, conf = config } = {}) {
   if (!db) throw new Error('createApp needs a database');
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', true);
+  // Only trust X-Forwarded-For when something in front of the app actually sets it.
+  // Trusting it unconditionally let any caller mint a fresh rate-limit bucket (and a
+  // fresh per-IP hold allowance) with a header.
+  app.set('trust proxy', conf.trustProxy);
 
   app.use(requestLogger);
 

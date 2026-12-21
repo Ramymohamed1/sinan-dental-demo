@@ -34,6 +34,14 @@ const config = {
   minLeadMinutes: int(env.BOOKING_MIN_LEAD_MINUTES, 60),
   sessionTtlHours: int(env.SESSION_TTL_HOURS, 12),
   cookieSecure: bool(env.COOKIE_SECURE, false),
+  // Express "trust proxy" setting. Default off: a header a client can set is not an
+  // identity. Set TRUST_PROXY=loopback (or a subnet list) only behind a real proxy.
+  trustProxy: (() => {
+    const v = env.TRUST_PROXY;
+    if (v === undefined || v === '' || v === 'false') return false;
+    if (v === 'true') return true;
+    return v;
+  })(),
   holdMinutes: int(env.DEPOSIT_HOLD_MINUTES, 30),
   cancelWindowHours: int(env.CANCELLATION_WINDOW_HOURS, 24),
   rescheduleMinLeadMinutes: int(env.RESCHEDULE_MIN_LEAD_MINUTES, 120),
