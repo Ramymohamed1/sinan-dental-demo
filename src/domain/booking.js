@@ -456,6 +456,7 @@ function bookingPayload(db, bookingId, { now = Date.now() } = {}) {
           providerRef: payment.provider_ref,
           createdAt: new Date(payment.created_at).toISOString(),
           paidAt: payment.paid_at ? new Date(payment.paid_at).toISOString() : null,
+          paidAtDisplay: payment.paid_at ? formatLocal(payment.paid_at) : null,
           verifiedVia: payment.verified_via,
         }
       : null,

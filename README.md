@@ -235,7 +235,10 @@ The honest list, shortest first.
 6. **Operations.** Backups of the SQLite file (or move to Postgres for concurrency beyond
    one process), HTTPS with `COOKIE_SECURE=true`, log retention, and a support phone for
    the failed-payment path.
-7. **The tooth chart reviewed by a dentist** before it is shown to a clinic as finished.
+7. **A real booking UI for the patient page.** Rescheduling there takes a raw
+   `YYYY-MM-DD` and `HH:MM` in native inputs, which is fine for a staff tool and not for
+   a patient. It needs the day strip and slot picker wired to `/api/availability`.
+8. **The tooth chart reviewed by a dentist** before it is shown to a clinic as finished.
 
 ## Known gaps
 

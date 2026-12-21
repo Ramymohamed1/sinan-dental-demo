@@ -34,13 +34,17 @@ function summary(payload) {
 
 function depositBlock(payload, view) {
   const payment = payload.payment;
+  // A countdown on a booking that already expired contradicts the state above it.
+  const holdOver = ['EXPIRED', 'CANCELLED'].includes(payload.status);
   const deadline = payload.holdExpiresAt
-    ? `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> ·
-         <span class="num" id="remaining">${payload.holdRemainingMinutes ?? 0}</span> دقيقة باقية</p>`
+    ? holdOver
+      ? `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> — <b>خلص</b></p>`
+      : `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> ·
+           <span class="num" id="remaining">${payload.holdRemainingMinutes ?? 0}</span> دقيقة باقية</p>`
     : '';
   const reference = payment
     ? `<p class="muted">طريقة الدفع: ${esc(payment.method)} · مرجع العملية: <code>${esc(payment.providerRef)}</code>
-        ${payment.paidAt ? ` · اتأكد ${esc(payment.paidAt)}` : ''}</p>`
+        ${payment.paidAt ? ` · اتأكد ${esc(payment.paidAtDisplay || payment.paidAt)}` : ''}</p>`
     : '';
   const refunds = payload.refunds.length
     ? `<p class="muted">الاسترداد: ${payload.refunds
