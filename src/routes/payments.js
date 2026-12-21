@@ -88,6 +88,9 @@ function paymentRoutes(db) {
         providerRef: payment.provider_ref,
         status: payment.status,
         amountPiasters: payment.amount_piasters,
+        // Same default the booking view applies: the column is nullable and the
+        // clinic trades in EGP, but the page still reads the unit from the payload.
+        currency: payment.currency || booking.currency || 'EGP',
         bookingCode: booking.code,
         bookingStatus: booking.status,
         deposit: depositView({ bookingStatus: booking.status, payment, refunds }),
@@ -235,6 +238,9 @@ function paymentRoutes(db) {
         providerRef: payment.provider_ref,
         providerLabel: provider.labelAr,
         amountPiasters: payment.amount_piasters,
+        // Same default the booking view applies: the column is nullable and the
+        // clinic trades in EGP, but the page still reads the unit from the payload.
+        currency: payment.currency || booking.currency || 'EGP',
         bookingCode: booking.code,
       }),
     );
