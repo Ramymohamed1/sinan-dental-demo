@@ -99,6 +99,10 @@ function assertValid(...maps) {
 }
 
 module.exports = {
+  // Re-exported so a route can raise one VALIDATION error from a field map; bookings.js
+  // imports it from here and used to get undefined, which turned every invalid patient
+  // detail into a 500.
+  validation,
   toAsciiDigits,
   normalizePhone,
   isEgyptianMobile,
