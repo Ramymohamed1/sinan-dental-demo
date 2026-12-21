@@ -21,6 +21,7 @@ const { getProvider } = require('../src/payments');
 const { signPayload } = require('../src/payments/provider');
 const deposit = require('../src/domain/deposit');
 const { getBookingByCode, getBooking, releaseExpiredHolds, cancelBooking } = require('../src/domain/booking');
+const { getSettings } = require('../src/db/settings');
 
 const STATES = ['processing', 'failed', 'paid-after-expiry', 'cancelled', 'refunded', 'expired'];
 
@@ -83,24 +84,36 @@ switch (state) {
     result = sendCallback('paid');
     break;
   case 'cancelled': {
-    // Paid, then the refund deadline passed, then cancelled inside the window: the
-    // deposit is forfeited. The times are moved so the three events still read in the
-    // order they would really happen - a demo may compress time, it may not reverse it.
+    // A no-show inside the refund window: the appointment was two hours ago, so the
+    // deadline that follows from it was twenty-four hours before that, and the deposit
+    // was paid before the deadline. The hook moves the clock, it never breaks a
+    // derivation: refund_deadline_at is always starts_at minus the window.
     sendCallback('paid');
     const now = Date.now();
+    const windowMs = getSettings(db).cancelWindowHours * 60 * 60 * 1000;
+    const startsAt = now - 2 * 60 * 60 * 1000;
+    const paidAt = startsAt - 2 * 24 * 60 * 60 * 1000;
+    db.prepare('UPDATE bookings SET starts_at = ?, ends_at = ?, refund_deadline_at = ?, created_at = ? WHERE id = ?')
+      .run(startsAt, startsAt + booking.duration_minutes * 60 * 1000, startsAt - windowMs, paidAt - 60 * 60 * 1000, booking.id);
     db.prepare('UPDATE payments SET paid_at = ?, created_at = ? WHERE booking_id = ?')
-      .run(now - 2 * 24 * 60 * 60 * 1000, now - 2 * 24 * 60 * 60 * 1000, booking.id);
-    db.prepare('UPDATE bookings SET created_at = ?, refund_deadline_at = ? WHERE id = ?')
-      .run(now - 3 * 24 * 60 * 60 * 1000, now - 60 * 60 * 1000, booking.id);
+      .run(paidAt, paidAt, booking.id);
     result = cancelBooking(db, { bookingId: booking.id, actorType: 'patient' });
     break;
   }
-  case 'refunded':
-    // Paid, then cancelled outside the refund window: the deposit comes back.
+  case 'refunded': {
+    // Cancelled well outside the window, so the deposit comes back. The deadline stays
+    // what the appointment makes it: start minus the window.
     sendCallback('paid');
-    db.prepare('UPDATE bookings SET refund_deadline_at = ? WHERE id = ?').run(Date.now() + 60 * 60 * 1000, booking.id);
+    const now = Date.now();
+    const windowMs = getSettings(db).cancelWindowHours * 60 * 60 * 1000;
+    const paidAt = now - 2 * 24 * 60 * 60 * 1000;
+    db.prepare('UPDATE bookings SET refund_deadline_at = ?, created_at = ? WHERE id = ?')
+      .run(booking.starts_at - windowMs, paidAt - 60 * 60 * 1000, booking.id);
+    db.prepare('UPDATE payments SET paid_at = ?, created_at = ? WHERE booking_id = ?')
+      .run(paidAt, paidAt, booking.id);
     result = cancelBooking(db, { bookingId: booking.id, actorType: 'patient' });
     break;
+  }
   case 'expired':
     expireHold();
     result = null;

@@ -119,6 +119,12 @@ npm run demo:state -- SN-XXXXXXXX failed
 npm run demo:state -- SN-XXXXXXXX paid-after-expiry
 npm run demo:state -- SN-XXXXXXXX cancelled      # paid + late cancel: deposit forfeited
 npm run demo:state -- SN-XXXXXXXX refunded
+
+The hook moves the clock; it never breaks a derivation. Anything the product computes from
+something else keeps being computed that way in the demo: the refund deadline stays the
+appointment minus the window, the payment stays before the deadline that judged it, and a
+no-show is a past appointment rather than a future one. A screenshot has to survive someone
+subtracting two of its timestamps.
 npm run demo:state -- SN-XXXXXXXX expired
 ```
 
