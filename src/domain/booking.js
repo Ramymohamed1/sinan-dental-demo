@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const config = require('../config');
 const { AppError, validation } = require('../http/errors');
 const { getSettings } = require('../db/settings');
+const { withBusyRetry } = require('../db');
 const { computeDepositPiasters } = require('./money');
 const { bookingCode } = require('../auth/passwords');
 const { findService, getClinic, eligibleDoctors } = require('./catalog');
@@ -134,7 +135,8 @@ function createPlaceholderPatient(db, now) {
  * Step 2 of the flow: the patient picked a slot. Holds it for hold_minutes before any
  * personal details or payment exist.
  */
-function createHold(db, { serviceKey, date, time, ip = null, now = Date.now() }) {
+/** Step 2: pick a slot and hold it. */
+function createHoldOnce(db, { serviceKey, date, time, ip = null, now = Date.now() }) {
   const service = findService(db, serviceKey);
   const fields = {};
   if (!service) fields.service = 'الخدمة مش موجودة.';
@@ -238,6 +240,15 @@ function createHold(db, { serviceKey, date, time, ip = null, now = Date.now() })
   }
 }
 
+/**
+ * The hold, retried as a whole when SQLite reports contention. Nothing is committed
+ * before the transaction, so a retry re-reads and re-writes safely; the unique index on
+ * the slot cells stays the final word on who wins.
+ */
+function createHold(db, params) {
+  return withBusyRetry(() => createHoldOnce(db, params));
+}
+
 /** Step 3: patient details and intake. */
 function updateDetails(db, { bookingId, fullName, phone, notes, intake, now = Date.now() }) {
   const booking = getBooking(db, bookingId);
@@ -292,7 +303,7 @@ function updateDetails(db, { bookingId, fullName, phone, notes, intake, now = Da
     addEvent(db, bookingId, 'booking.details', 'patient', null, now);
   });
 
-  run();
+  withBusyRetry(() => run.immediate());
   return getBooking(db, bookingId);
 }
 
@@ -353,7 +364,7 @@ function cancelBooking(db, { bookingId, actorType, staffId = null, reason = null
     }, now);
   });
 
-  run();
+  withBusyRetry(() => run.immediate());
   return { booking: getBooking(db, bookingId), refund };
 }
 
@@ -422,7 +433,7 @@ function rescheduleBooking(db, { bookingId, date, time, actorType, staffId = nul
   });
 
   try {
-    run();
+    withBusyRetry(() => run.immediate());
   } catch (err) {
     if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT')) {
       throw slotTakenError(db, { service, dateStr: parsedDate.value, now });

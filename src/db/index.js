@@ -19,4 +19,36 @@ function openDb(file = config.dbFile) {
   return db;
 }
 
-module.exports = { openDb };
+/**
+ * SQLite says BUSY when another connection holds the write lock, and BUSY_SNAPSHOT when a
+ * deferred transaction that has already read tries to upgrade to a writer after someone
+ * else committed. The busy handler waits for the first; it cannot help with the second,
+ * which is why the write paths open their transactions with .immediate() and why this
+ * wrapper still retries a bounded number of times.
+ */
+const BUSY_CODES = new Set(['SQLITE_BUSY', 'SQLITE_BUSY_SNAPSHOT', 'SQLITE_BUSY_TIMEOUT']);
+
+function isBusy(err) {
+  return Boolean(err && BUSY_CODES.has(err.code));
+}
+
+// Synchronous pause: better-sqlite3 is synchronous, so a retry cannot yield to the loop.
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function withBusyRetry(fn, { attempts = 6, baseDelayMs = 10 } = {}) {
+  let last;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return fn();
+    } catch (err) {
+      if (!isBusy(err)) throw err;
+      last = err;
+      sleepSync(baseDelayMs * (i + 1) + Math.floor(Math.random() * 10));
+    }
+  }
+  throw last;
+}
+
+module.exports = { openDb, withBusyRetry, isBusy };

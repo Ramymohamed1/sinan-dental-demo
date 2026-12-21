@@ -2,6 +2,7 @@
 const crypto = require('node:crypto');
 const { AppError } = require('../http/errors');
 const { getSettings } = require('../db/settings');
+const { withBusyRetry } = require('../db');
 const { getProvider } = require('../payments');
 const {
   getBooking,
@@ -92,7 +93,7 @@ function startDeposit(db, { bookingId, method, now = Date.now() }) {
     };
   });
 
-  const result = run();
+  const result = withBusyRetry(() => run.immediate());
   return { ...result, booking: getBooking(db, bookingId) };
 }
 
@@ -202,7 +203,7 @@ function applyCallback(db, { provider, rawBody, headers, now = Date.now() }) {
     return { changed: true, outcome: 'confirmed' };
   });
 
-  const result = run();
+  const result = withBusyRetry(() => run.immediate());
   return { ...result, payment: latestPayment(db, booking.id), booking: getBooking(db, booking.id) };
 }
 
@@ -274,7 +275,7 @@ function recordManualPayment(db, { bookingId, staffId, method, receiptNumber, re
     return db.prepare('SELECT * FROM payments WHERE id = ?').get(info.lastInsertRowid);
   });
 
-  return run();
+  return withBusyRetry(() => run.immediate());
 }
 
 /** Staff refund at any time, regardless of the window. */
