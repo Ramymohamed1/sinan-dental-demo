@@ -1,177 +1,272 @@
 'use strict';
-const { page, esc } = require('./layout');
-const { formatEgp } = require('../domain/money');
+const { page, esc, latin, egp } = require('./layout');
 
 const ICON = {
-  clock: '⏱',
-  spinner: '⏳',
-  alert: '⚠',
-  check: '✓',
-  lock: '🔒',
-  refund: '↩',
-  x: '✕',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  spinner: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 3.5V7"/>',
+  alert: '<path d="M12 4.5 3.5 19h17L12 4.5Z"/><path d="M12 10v4"/><path d="M12 16.6v.4"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  refund: '<path d="M4.5 9.5h9a4 4 0 0 1 0 8H8"/><path d="M8 5.5 4.5 9.5 8 13.5"/>',
+  x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
 };
 
-function stateBlock(view) {
-  const tone = { confirmed: 'ok', pending: 'warn', processing: 'warn', expired: 'bad', failed: 'bad', cancelled: 'bad', forfeited: 'bad', refunded: 'ok', paid_after_expiry: 'warn' }[view.state] || '';
-  return `<div class="card" role="status" aria-live="polite">
-  <p class="row" style="gap:8px"><span aria-hidden="true" style="font-size:20px">${ICON[view.icon] || '•'}</span>
-    <span class="badge ${tone}">${esc(view.labelAr)}</span></p>
-  <p>${esc(view.sentenceAr)}</p>
+const TONE = {
+  confirmed: 'ok', refunded: 'ok',
+  pending: 'warn', processing: 'warn', paid_after_expiry: 'warn',
+  expired: 'bad', failed: 'bad', cancelled: 'bad', forfeited: 'bad',
+};
+
+function icon(name) {
+  const path = ICON[name] || ICON.clock;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
+function stateCard(view) {
+  return `<div class="pstate ${TONE[view.state] || ''}" role="status" aria-live="polite">
+  <span class="ic">${icon(view.icon)}</span>
+  <div><div class="lab">${esc(view.labelAr)}</div><div class="sen">${esc(view.sentenceAr)}</div>
+  ${['expired', 'cancelled', 'refunded', 'forfeited', 'paid_after_expiry'].includes(view.state)
+    ? '<a class="btn ghost sm" href="/booking.html" style="margin-top:10px">احجز ميعاد جديد</a>' : ''}</div>
 </div>`;
 }
 
-function summary(payload) {
-  return `<dl>
-  <dt>الخدمة</dt><dd>${esc(payload.service.titleAr)} · ${payload.durationMinutes} دقيقة</dd>
-  <dt>العيادة</dt><dd>${esc(payload.clinic.nameAr)} — ${esc(payload.clinic.addressAr)}</dd>
-  <dt>الدكتور</dt><dd>${esc(payload.doctor.nameAr)} · ${esc(payload.doctor.specialtyAr)}</dd>
-  <dt>اليوم</dt><dd>${esc(payload.dateDisplay)}</dd>
-  <dt>الساعة</dt><dd class="num">${esc(payload.timeDisplay)}</dd>
-  <dt>كود الحجز</dt><dd><code>${esc(payload.code)}</code></dd>
-</dl>`;
-}
-
-function depositBlock(payload, view) {
-  const payment = payload.payment;
-  // A countdown on a booking that already expired contradicts the state above it.
-  const holdOver = ['EXPIRED', 'CANCELLED'].includes(payload.status);
-  const deadline = payload.holdExpiresAt
-    ? holdOver
-      ? `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> —
-           <b data-hold-state="over">خلص</b></p>`
-      : `<p>آخر ميعاد للدفع: <b class="num">${esc(payload.holdExpiresAtDisplay)}</b> ·
-           <span class="num" id="remaining" data-hold-state="held"
-             data-hold-expires-at="${payload.holdExpiresAt}"
-             data-hold-remaining-minutes="${payload.holdRemainingMinutes ?? 0}">${payload.holdRemainingMinutes ?? 0}</span> دقيقة باقية</p>`
-    : '';
-  const reference = payment
-    ? `<p class="muted">طريقة الدفع: ${esc(payment.method)} · مرجع العملية: <code>${esc(payment.providerRef)}</code>
-        ${payment.paidAt ? ` · اتأكد ${esc(payment.paidAtDisplay || payment.paidAt)}` : ''}</p>`
-    : '';
-  const refunds = payload.refunds.length
-    ? `<p class="muted">الاسترداد: ${payload.refunds
-        .map((r) => `${formatEgp(r.amountPiasters)} (${r.kind === 'automatic' ? 'تلقائي' : 'بيد الموظف'})`)
-        .join(' · ')}</p>`
-    : '';
-  const refundDeadline = payload.refundDeadlineDisplay
-    ? `<p class="muted">آخر ميعاد لإلغاء باسترداد كامل: <b class="num">${esc(payload.refundDeadlineDisplay)}</b></p>`
-    : '';
-  return `<div class="card">
-  <h2 style="margin-top:0">الإيداع</h2>
-  <p><b class="num">${formatEgp(payload.depositPiasters)}</b> من أصل ${formatEgp(payload.pricePiasters)} قيمة الخدمة</p>
-  ${deadline}
-  ${refundDeadline}
-  ${reference}
-  ${refunds}
-  <div class="notice" style="margin-top:12px">
-    ${payload.policy.lines.map((line) => `<p style="margin:2px 0">${esc(line)}</p>`).join('')}
+function appointmentCard(p) {
+  // An expired or cancelled booking keeps its slot in the record but no longer holds it.
+  const dead = ['EXPIRED', 'CANCELLED', 'FORFEITED'].includes(p.status);
+  return `<div class="pcard">
+  <h2>${dead ? 'الميعاد اللي كان محجوز' : 'الميعاد'}</h2>
+  <div class="pbig">${esc(p.service.titleAr)}</div>
+  <div class="prows">
+    <div class="prow"><span class="l">اليوم</span><span class="v">${esc(latin(p.dateDisplay))}</span></div>
+    <div class="prow"><span class="l">الساعة</span><span class="v num">${esc(latin(p.timeDisplay))}</span></div>
+    <div class="prow"><span class="l">المدة</span><span class="v">${esc(p.durationMinutes)} دقيقة</span></div>
+    <div class="prow"><span class="l">الدكتور</span><span class="v">${esc(p.doctor.nameAr)}
+      <small>${esc(p.doctor.specialtyAr)}</small></span></div>
+    <div class="prow"><span class="l">العنوان</span><span class="v">${esc(p.clinic.addressAr)}
+      <small>المنصورة · الدور التاني، فيه أسانسور</small></span></div>
+    <div class="prow"><span class="l">كود الحجز</span><span class="v num">${esc(p.code)}</span></div>
   </div>
+  ${dead ? '<p class="hint">الميعاد ده مش محجوز لك دلوقتي. لو لسه عايزه، احجز من جديد.</p>' : ''}
 </div>`;
 }
 
-function payForm(payload, methods) {
-  if (!payload.actions.canPay) return '';
-  return `<form method="post" action="/b/${esc(payload.code)}/pay" class="card">
-  <h2 style="margin-top:0">ادفع الإيداع</h2>
-  <input type="hidden" name="csrf" value="${esc(payload.csrf)}">
-  ${methods
-    .map(
-      (m, index) => `<label class="row" style="gap:8px;align-items:center">
-      <input type="radio" name="method" value="${esc(m.id)}" ${index === 0 ? 'checked' : ''} style="width:auto">
-      <span>${esc(m.labelAr)}</span></label>`,
-    )
-    .join('')}
-  <p style="margin-top:14px"><button class="btn" type="submit">كمّل الدفع</button></p>
-  <p class="muted">دفع تجريبي: مفيش فلوس حقيقية ومفيش مزود دفع حقيقي.</p>
+function depositCard(p, view) {
+  const holdOver = ['EXPIRED', 'CANCELLED'].includes(p.status);
+  const deadline = p.holdExpiresAt
+    ? `<div class="prow"><span class="l">آخر ميعاد للدفع</span><span class="v num">${esc(latin(p.holdExpiresAtDisplay))}
+        <small>${holdOver
+          ? '<span data-hold-state="over">خلص</span>'
+          : `<span id="remaining" data-hold-state="held" data-hold-expires-at="${p.holdExpiresAt}"
+               data-hold-remaining-minutes="${p.holdRemainingMinutes ?? 0}">${esc(p.holdRemainingMinutes ?? 0)}</span> دقيقة باقية`}</small></span></div>`
+    : '';
+  const pay = p.payment
+    ? `<div class="prow"><span class="l">طريقة الدفع</span><span class="v">${esc(p.payment.method)}</span></div>
+       <div class="prow"><span class="l">مرجع العملية</span><span class="v num" style="font-size:11px">${esc(p.payment.providerRef)}</span></div>
+       ${p.payment.paidAtDisplay
+         ? `<div class="prow"><span class="l">اتأكد</span><span class="v">${esc(latin(p.payment.paidAtDisplay))}</span></div>`
+         : ''}`
+    : '';
+  const refundDeadline = p.refundDeadlineDisplay
+    ? `<div class="prow"><span class="l">آخر ميعاد لإلغاء باسترداد كامل</span><span class="v num">${esc(latin(p.refundDeadlineDisplay))}</span></div>`
+    : '';
+  const refunds = p.refunds && p.refunds.length
+    ? `<div class="prow"><span class="l">الاسترداد</span><span class="v">${p.refunds
+        .map((r) => `${egp(r.amountPiasters)} ج.م <small>${r.kind === 'automatic' ? 'تلقائي' : 'بيد الموظف'}</small>`)
+        .join('<br>')}</span></div>`
+    : '';
+  return `<div class="pcard">
+  <h2>الإيداع</h2>
+  <div class="pbig"><span class="num">${egp(p.depositPiasters)}</span> ج.م
+    <span class="pmeta" style="font-weight:600">من أصل ${egp(p.pricePiasters)} ج.م قيمة الخدمة</span></div>
+  <div class="prows">${deadline}${pay}${refundDeadline}${refunds}</div>
+  <div class="pnote">${p.policy.lines.map((line) => `<p>${esc(line)}</p>`).join('')}</div>
+</div>`;
+}
+
+function payCard(p, methods, view) {
+  // A payment already in flight: the state card says not to retry, so no second button.
+  if (!p.actions.canPay || !methods.length || (view && view.state === 'processing')) return '';
+  return `<form method="post" action="/b/${esc(p.code)}/pay" class="pcard">
+  <h2>ادفع الإيداع</h2>
+  <div class="ppay">
+    ${methods
+      .map(
+        (m, i) => `<label><input type="radio" name="method" value="${esc(m.id)}" ${i === 0 ? 'checked' : ''}>
+        <span>${esc(m.labelAr)}<span class="n">${esc(m.noteAr || '')}</span></span></label>`,
+      )
+      .join('')}
+  </div>
+  <input type="hidden" name="csrf" value="${esc(p.csrf)}">
+  <button class="btn" type="submit" style="margin-top:12px">كمّل الدفع · <span class="num">${egp(p.depositPiasters)}</span> ج.م</button>
+  <p class="hint">دفع تجريبي: مفيش فلوس حقيقية ومفيش مزود دفع حقيقي.</p>
 </form>`;
 }
 
-function manageForms(payload) {
-  const cancel = payload.actions.canCancel
-    ? `<form method="post" action="/b/${esc(payload.code)}/cancel" class="card" onsubmit="return confirm('تأكيد إلغاء الحجز؟')">
-  <h2 style="margin-top:0">إلغاء الحجز</h2>
-  <input type="hidden" name="csrf" value="${esc(payload.csrf)}">
+function cancelCard(p) {
+  if (!p.actions.canCancel) return '';
+  return `<form method="post" action="/b/${esc(p.code)}/cancel" class="pcard"
+    onsubmit="return confirm('تأكيد إلغاء الحجز؟')">
+  <h2>إلغاء الحجز</h2>
+  <input type="hidden" name="csrf" value="${esc(p.csrf)}">
   <label for="reason">سبب الإلغاء (اختياري)</label>
-  <input id="reason" name="reason" maxlength="200">
-  <p style="margin-top:12px"><button class="btn danger" type="submit">إلغاء الحجز</button></p>
-  <p class="muted">${esc(payload.policy.lines[0] || '')}</p>
-</form>`
-    : '';
-  const reschedule = payload.actions.canReschedule
-    ? `<form method="post" action="/b/${esc(payload.code)}/reschedule" class="card">
-  <h2 style="margin-top:0">تعديل الميعاد</h2>
-  <input type="hidden" name="csrf" value="${esc(payload.csrf)}">
-  <label for="date">التاريخ الجديد (YYYY-MM-DD)</label>
-  <input id="date" name="date" dir="ltr" placeholder="2026-12-24" required>
-  <label for="time">الساعة (HH:MM)</label>
-  <input id="time" name="time" dir="ltr" placeholder="16:30" required>
-  <p style="margin-top:12px"><button class="btn ghost" type="submit">غيّر الميعاد</button></p>
-</form>`
-    : '';
-  return cancel + reschedule;
+  <input id="reason" name="reason" maxlength="200" placeholder="مثلاً: الميعاد مش مناسب">
+  <button class="btn danger" type="submit" style="margin-top:12px">إلغاء الحجز</button>
+  <p class="hint">${esc(p.policy.lines[0] || '')}</p>
+</form>`;
 }
 
-function bookingPage({ payload, view, methods = [], notice = null, error = null }) {
-  const countdown = payload.holdExpiresAt
-    ? `<script>
-(function(){var el=document.getElementById('remaining');if(!el)return;var n=parseInt(el.textContent,10)||0;
+function rescheduleCard(p) {
+  if (!p.actions.canReschedule) return '';
+  return `<div class="pcard" id="pk" data-svc="${esc(p.service.slug)}">
+  <h2>تعديل الميعاد</h2>
+  <div class="pk-days" id="pkDays" aria-busy="true" aria-label="أيام الأسبوع"></div>
+  <div class="pk-slots" id="pkSlots" aria-live="polite"></div>
+  <div class="pk-msg" id="pkMsg">اختار يوم بعدين اختار ساعة.</div>
+  <form method="post" action="/b/${esc(p.code)}/reschedule" id="pkForm">
+    <input type="hidden" name="csrf" value="${esc(p.csrf)}">
+    <input type="hidden" name="date" id="pkDate">
+    <input type="hidden" name="time" id="pkTime">
+    <button class="btn ghost" type="submit" id="pkGo" disabled style="margin-top:12px">غيّر الميعاد</button>
+  </form>
+  <p class="hint">الإيداع بيمشي مع الميعاد الجديد. التعديل متاح لحد ساعتين قبل الميعاد.</p>
+</div>`;
+}
+
+const PICKER_JS = `<script>
+(function(){
+  var box=document.getElementById('pk'); if(!box) return;
+  var svc=box.dataset.svc,
+      daysEl=document.getElementById('pkDays'), slotsEl=document.getElementById('pkSlots'),
+      msgEl=document.getElementById('pkMsg'), dateIn=document.getElementById('pkDate'),
+      timeIn=document.getElementById('pkTime'), go=document.getElementById('pkGo'),
+      WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],
+      MO=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+      sel={date:null,time:null};
+  function latin(s){return String(s==null?'':s).replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);});}
+  function get(u){return fetch(u,{headers:{'Accept':'application/json'}}).then(function(r){
+    return r.json().then(function(j){ if(!r.ok) throw new Error((j&&j.messageAr)||('HTTP '+r.status)); return j; });});}
+  function q(o){var a=[],k;for(k in o){if(o[k]!=null&&o[k]!=='')a.push(encodeURIComponent(k)+'='+encodeURIComponent(o[k]));}return a.length?'?'+a.join('&'):'';}
+  function el(t,c,x){var n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n;}
+  function ready(){
+    var ok=!!(sel.date&&sel.time); go.disabled=!ok;
+    dateIn.value=sel.date||''; timeIn.value=sel.time||'';
+  }
+  function loadSlots(date){
+    slotsEl.innerHTML=''; msgEl.textContent='بنجيب المواعيد...';
+    get('/api/availability'+q({service:svc,date:date})).then(function(j){
+      slotsEl.innerHTML='';
+      if(!j.isOpen){ msgEl.textContent='العيادة مقفولة اليوم ده.'; return; }
+      var free=0;
+      (j.slots||[]).forEach(function(s){
+        var b=el('button','pk-slot',latin(s.start)); b.type='button';
+        if(s.state==='available'){ free++;
+          b.addEventListener('click',function(){
+            Array.prototype.forEach.call(slotsEl.querySelectorAll('.pk-slot'),function(x){x.classList.remove('on');});
+            b.classList.add('on'); sel.time=s.start; ready();
+            msgEl.textContent='الميعاد الجديد: '+latin(s.start)+' · '+date;
+          });
+        } else { b.disabled=true; }
+        slotsEl.appendChild(b);
+      });
+      msgEl.textContent=free?'اختار ساعة من الفاضي.':'مفيش مواعيد فاضية في اليوم ده.';
+      if(!free) msgEl.textContent='مفيش مواعيد فاضية في اليوم ده. جرّب يوم تاني.';
+    }).catch(function(e){ msgEl.textContent=e.message||'مش قادرين نجيب المواعيد.'; });
+  }
+  get('/api/availability/days'+q({service:svc,days:7})).then(function(j){
+    daysEl.innerHTML=''; daysEl.removeAttribute('aria-busy');
+    (j.days||[]).forEach(function(d,i){
+      var p=String(d.date).split('-'), dt=new Date(+p[0],+p[1]-1,+p[2]);
+      var b=el('button','pk-day'); b.type='button';
+      b.appendChild(el('span','w',WD[dt.getDay()]));
+      b.appendChild(el('span','d',String(dt.getDate())));
+      b.appendChild(el('span','m',MO[dt.getMonth()]));
+      if(!d.isOpen) b.disabled=true;
+      if(i===0){ b.classList.add('on'); sel.date=d.date; loadSlots(d.date); }
+      b.addEventListener('click',function(){
+        Array.prototype.forEach.call(daysEl.querySelectorAll('.pk-day'),function(x){x.classList.remove('on');});
+        b.classList.add('on'); sel.date=d.date; sel.time=null; ready(); loadSlots(d.date);
+      });
+      daysEl.appendChild(b);
+    });
+  }).catch(function(e){ daysEl.innerHTML=''; msgEl.textContent=e.message||'مش قادرين نجيب الأيام.'; });
+})();
+</script>`;
+
+function eventsBlock(p) {
+  if (!p.events || !p.events.length) return '';
+  return `<details class="pcard">
+  <summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--navy)">سجل الحجز</summary>
+  <table><thead><tr><th>الوقت</th><th>الحدث</th><th>اللي عمله</th></tr></thead><tbody>
+  ${p.events
+    .map(
+      (e) => `<tr><td class="num">${esc(latin(new Date(e.at).toLocaleString('ar-EG')))}</td>
+      <td>${esc(e.type)}</td><td>${esc(e.actor)}</td></tr>`,
+    )
+    .join('')}
+  </tbody></table>
+</details>`;
+}
+
+const COUNTDOWN_JS = `<script>
+(function(){var el=document.getElementById('remaining');if(!el)return;
+var n=parseInt(el.textContent,10)||0;
 setInterval(function(){if(n>0){n-=1;el.textContent=String(n);}},60000);})();
-</script>`
-    : '';
+</script>`;
+
+function bookingPage({ payload, view, methods = [], notice = null, error = null }) {
   const body = `
-<h1>حجزك في سنان</h1>
-<p class="muted">صفحة الحجز بتاعتك: تعرف منها حالة الإيداع وتعدّل أو تلغي.</p>
+<h1 class="ph1">حجزك في سنان</h1>
+<p class="psub">من هنا تعرف حالة الإيداع، وتعدّل الميعاد أو تلغيه.</p>
 ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
 ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
-${stateBlock(view)}
-${summary(payload)}
-${depositBlock(payload, view)}
-${payForm(payload, methods)}
-${manageForms(payload)}
-<h2>سجل الحجز</h2>
-<table><thead><tr><th>الوقت</th><th>الحدث</th><th>اللي عمله</th></tr></thead><tbody>
-${payload.events
-  .map((e) => `<tr><td class="num">${esc(new Date(e.at).toLocaleString('ar-EG'))}</td><td>${esc(e.type)}</td><td>${esc(e.actor)}</td></tr>`)
-  .join('')}
-</tbody></table>
-<p class="muted">موقع تجريبي: الأسماء والأرقام والأسعار بيانات عرض.</p>
-${countdown}`;
+${stateCard(view)}
+${appointmentCard(payload)}
+${depositCard(payload, view)}
+${payCard(payload, methods, view)}
+${cancelCard(payload)}
+${rescheduleCard(payload)}
+${eventsBlock(payload)}
+${COUNTDOWN_JS}
+${PICKER_JS}`;
   return page({ title: `حجز ${payload.code}`, body });
 }
 
 function verifyPage({ code, error = null }) {
   const body = `
-<h1>افتح حجزك</h1>
-<p class="muted">اكتب كود الحجز ورقم الموبايل اللي حجزت بيه.</p>
+<h1 class="ph1">افتح حجزك</h1>
+<p class="psub">اكتب كود الحجز ورقم الموبايل اللي حجزت بيه.</p>
 ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
-<form method="post" action="/b/${esc(code)}/verify">
+<form method="post" action="/b/${esc(code)}/verify" class="pcard">
   <label for="phone">رقم الموبايل</label>
-  <input id="phone" name="phone" type="tel" dir="ltr" placeholder="01X XXXX XXXX" required>
+  <input id="phone" name="phone" type="tel" dir="ltr" inputmode="tel" placeholder="01X XXXX XXXX" required>
   <label for="otp">كود التحقق</label>
-  <input id="otp" name="otp" dir="ltr" placeholder="1234" required>
-  <p class="muted" style="margin-top:6px">كود التحقق في النسخة التجريبية ثابت: <code>1234</code>، وبيتبعت فعليًا في النسخة الحقيقية.</p>
-  <p style="margin-top:14px"><button class="btn" type="submit">افتح الحجز</button></p>
+  <input id="otp" name="otp" dir="ltr" inputmode="numeric" placeholder="1234" required>
+  <p class="hint">كود التحقق في النسخة التجريبية ثابت: <span class="num">1234</span>، وبيتبعت فعليًا في النسخة الحقيقية.</p>
+  <button class="btn" type="submit" style="margin-top:12px">افتح الحجز</button>
 </form>`;
   return page({ title: 'افتح حجزك', body });
 }
 
 function payPage({ providerRef, providerLabel, amountPiasters, bookingCode }) {
   const body = `
-<h1>${esc(providerLabel)} — صفحة دفع تجريبية</h1>
-<div class="card">
-  <p>المبلغ المطلوب: <b class="num">${formatEgp(amountPiasters)}</b></p>
-  <p class="muted">دي محاكاة لمزود الدفع. مفيش اتصال بأي مزود حقيقي ومفيش فلوس بتتحرك.</p>
-  <form method="post" action="/demo/pay/${esc(providerRef)}" style="display:inline">
+<h1 class="ph1">${esc(providerLabel)}</h1>
+<p class="psub">صفحة دفع تجريبية · الحجز <span class="num">${esc(bookingCode)}</span></p>
+<div class="pcard">
+  <h2>المبلغ المطلوب</h2>
+  <div class="pbig"><span class="num">${egp(amountPiasters)}</span> ج.م</div>
+  <p class="hint">دي محاكاة لمزود الدفع. مفيش اتصال بأي مزود حقيقي ومفيش فلوس بتتحرك.</p>
+  <form method="post" action="/demo/pay/${esc(providerRef)}" class="pform">
     <input type="hidden" name="outcome" value="paid">
     <button class="btn" type="submit">أكد الدفع (تجريبي)</button>
   </form>
-  <form method="post" action="/demo/pay/${esc(providerRef)}" style="display:inline">
+  <form method="post" action="/demo/pay/${esc(providerRef)}" class="pform">
     <input type="hidden" name="outcome" value="failed">
     <button class="btn ghost" type="submit">خلي الدفع يفشل (تجريبي)</button>
   </form>
-</div>
-<p class="muted">مرجع العملية: <code>${esc(providerRef)}</code> · الحجز <code>${esc(bookingCode)}</code></p>`;
+  <p class="hint">مرجع العملية <span class="num">${esc(providerRef)}</span></p>
+</div>`;
   return page({ title: 'دفع تجريبي', body });
 }
 

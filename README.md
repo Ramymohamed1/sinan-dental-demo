@@ -56,6 +56,23 @@ set). The public demo pages:
 | `/staff/patients/:id` | patient file, payments, tooth chart |
 | `/b/:code` | patient confirmation and manage screen (code + phone) |
 
+| `/` and `/booking.html` | the clinic site itself, served from `public/` |
+
+### The site in `public/`
+
+`public/` is the clinic's public site: the marketing pages plus the booking page that
+talks to this API on the same origin. It is **generated output**. The source is `site/`
+(the generator, its data, the stylesheet, the two scripts that call the API, and the
+images with their licence index) and the source is what you edit:
+
+```bash
+npm run site:build            # python3 site/build.py public
+```
+
+Never edit `public/` by hand and never commit the site as a zip. If the API contract
+changes, the only front-end file that knows field names is `public/assets/api.js`, whose
+source is `site/api.js`.
+
 ## Conventions
 
 - **Money** is integer piasters everywhere (1 EGP = 100 piasters). No floats, ever. Every
@@ -165,6 +182,19 @@ lead is configurable and is still with the clinic owner for a decision.
 - **Refund deadline.** Stored on the booking as start minus the clinic window. A reschedule
   moves it only while it has not already passed, so moving an appointment cannot manufacture
   a refund.
+
+## Contention
+
+SQLite reports BUSY when another connection holds the write lock, and the default deferred
+transaction has a second trap: a transaction that reads and then writes can fail with
+`SQLITE_BUSY_SNAPSHOT` if another connection committed in between, and the busy handler
+cannot wait that one out. So every write path in the domain opens its transaction with
+`.immediate()`, which takes the write lock up front and lets `busy_timeout` (5 s) do its
+job, and each booking or payment write is wrapped in a bounded retry for the BUSY codes
+that still surface. A lock conflict that survives the retries is answered as `CONFLICT` 409
+with `retryable: true`, never as a 500: it is contention, not a fault, and the caller can
+act on it. `test/concurrency.test.js` races eight separate connections for one slot ten
+times over, so a regression fails there instead of in front of a patient.
 
 ## Double-booking
 

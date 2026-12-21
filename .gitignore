@@ -10,3 +10,5 @@ data/*.sqlite
 coverage/
 .DS_Store
 tmp/
+__pycache__/
+*.pyc

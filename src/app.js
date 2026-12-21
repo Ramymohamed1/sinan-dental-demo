@@ -1,5 +1,6 @@
 'use strict';
 const express = require('express');
+const path = require('node:path');
 const config = require('./config');
 const { AppError } = require('./http/errors');
 const { requestLogger } = require('./http/logger');
@@ -29,6 +30,11 @@ function createApp({ db, conf = config } = {}) {
     res.json({ ok: true, clinic: clinic ? clinic.name_ar : null, time: new Date().toISOString(), timezone: conf.timezone });
   });
 
+  // The clinic's public site, served from the same origin as the API so the booking
+  // page calls it without CORS and the demo is one command. public/ is generated from
+  // site/ by `npm run site:build`; never edit it by hand.
+  app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'], maxAge: 0 }));
+
   app.use(publicRoutes(db));
   app.use(bookingRoutes(db));
   app.use(manageRoutes(db));
@@ -40,6 +46,12 @@ function createApp({ db, conf = config } = {}) {
 
   // One error envelope for JSON, one readable page for the browser.
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+    // A lock conflict that survived the retries inside the write path is contention, not
+    // a server fault: answer with the retryable conflict the contract already has rather
+    // than a 500 the caller cannot act on.
+    if (err && typeof err.code === 'string' && err.code.startsWith('SQLITE_BUSY')) {
+      err = new AppError('CONFLICT', { messageAr: 'الموقع مشغول بلحظة. جرّب تاني.' });
+    }
     const error = err instanceof AppError ? err : new AppError('INTERNAL');
     if (!(err instanceof AppError)) {
       process.stderr.write(`unhandled: ${err && err.stack ? err.stack.split('\n')[0] : err}\n`);
