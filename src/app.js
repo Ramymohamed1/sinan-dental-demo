@@ -5,6 +5,7 @@ const config = require('./config');
 const { AppError } = require('./http/errors');
 const { requestLogger } = require('./http/logger');
 const { attachStaff } = require('./auth/middleware');
+const compression = require('./http/compress');
 const { staffAuthRoutes } = require('./routes/staff-auth');
 const { publicRoutes } = require('./routes/public');
 const { bookingRoutes } = require('./routes/bookings');
@@ -41,12 +42,23 @@ function createApp({ db, conf = config } = {}) {
 
   // Anything that can carry a patient's name, phone, intake or deposit state must not sit
   // in a browser or shared cache. The public catalog is the only thing worth caching.
-  const PRIVATE = [/^\/api\/staff\b/, /^\/api\/manage\b/, /^\/api\/bookings\/[^/]+\/deposit$/, /^\/api\/payments\/[^/]+$/, /^\/staff\b/, /^\/b\//];
+  const PRIVATE = [
+    /^\/api\/staff\b/,
+    /^\/api\/manage\b/,
+    /^\/api\/bookings\/[^/]+\/deposit$/,
+    /^\/api\/payments\/[^/]+$/,
+    /^\/staff\b/,
+    /^\/b\//,
+  ];
+  const isPrivatePath = (path) => PRIVATE.some((re) => re.test(path));
   app.use((req, res, next) => {
-    if (PRIVATE.some((re) => re.test(req.path))) res.setHeader('Cache-Control', 'no-store');
+    if (isPrivatePath(req.path)) res.setHeader('Cache-Control', 'no-store');
     else if (req.path === '/api/catalog' || req.path === '/api/policy') res.setHeader('Cache-Control', 'public, max-age=60');
     next();
   });
+  // Compression sits after the cache header and after the private-path test so it can skip
+  // anything that echoes patient-supplied text next to a token (see src/http/compress.js).
+  app.use(compression({ skip: (req) => isPrivatePath(req.path) }));
   // Webhooks are verified against the raw body, so they bypass the JSON parser.
   app.use('/api/payments/:provider/callback', express.raw({ type: '*/*', limit: '64kb' }));
   app.use(express.json({ limit: '100kb' }));

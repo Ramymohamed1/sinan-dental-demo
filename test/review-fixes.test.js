@@ -140,3 +140,46 @@ test('availability rejects a date that is not a real calendar day', async () => 
   assert.ok(real.body.slots.length > 0);
   await server.close();
 });
+
+test('public responses are gzipped and patient paths are not', async () => {
+  const { db } = freshDb();
+  const server = await startServer(db);
+
+  // node:http, not fetch: fetch transparently decompresses, which would hide both the
+  // header and the wire size this test is about.
+  const raw = (path, extra = {}) => new Promise((resolve, reject) => {
+    const url = new URL(server.base + path);
+    require('node:http').get({ hostname: url.hostname, port: url.port, path: url.pathname, headers: { 'accept-encoding': 'gzip', ...extra } }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    }).on('error', reject);
+  });
+
+  const page = await raw('/');
+  assert.equal(page.headers['content-encoding'], 'gzip');
+  const inflated = zlib.gunzipSync(page.body).toString('utf8');
+  assert.match(inflated, /<html/i, 'the gzipped body does not decode to the page');
+  assert.ok(page.body.length < inflated.length, 'gzip did not make it smaller');
+
+  const catalog = await raw('/api/catalog');
+  assert.equal(catalog.headers['content-encoding'], 'gzip');
+  JSON.parse(zlib.gunzipSync(catalog.body).toString('utf8'));
+
+  // A client that does not offer gzip gets the plain body.
+  const plain = await fetch(`${server.base}/`, { headers: { 'accept-encoding': 'identity' } });
+  assert.equal(plain.headers.get('content-encoding'), null);
+  assert.match(await plain.text(), /<html/i);
+
+  // A private path is left uncompressed: it mixes a CSRF token with patient text.
+  const staff = await raw('/staff/login');
+  assert.equal(staff.headers['content-encoding'], undefined, 'a staff page must not be compressed');
+  assert.match(staff.body.toString('utf8'), /<html/i);
+
+  // A 404 is still a well-formed JSON body, gzipped or not.
+  const missing = await raw('/api/nothing');
+  assert.equal(missing.status, 404);
+  const missingBody = missing.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(missing.body) : missing.body;
+  assert.equal(JSON.parse(missingBody.toString('utf8')).code, 'NOT_FOUND');
+  await server.close();
+});
