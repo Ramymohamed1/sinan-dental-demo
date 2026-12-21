@@ -1,0 +1,805 @@
+{
+ "clinic": {
+  "name_ar": "سنان",
+  "tagline_ar": "عيادة أسنان · المنصورة",
+  "phone": "050 000 0000",
+  "founded": 2014
+ },
+ "settings": {
+  "clinic_name_ar": "سنان",
+  "clinic_tagline_ar": "عيادة أسنان · المنصورة",
+  "clinic_phone": "050 000 0000",
+  "deposit_mode": "percent",
+  "deposit_percent": "20",
+  "deposit_fixed_piasters": "20000",
+  "deposit_min_piasters": "5000",
+  "hold_minutes": "30",
+  "cancel_window_hours": "24",
+  "policy_text_ar": "الإيداع بيترجع كامل لو ألغيت قبل الميعاد بأكتر من ٢٤ ساعة.\nالإلغاء في آخر ٢٤ ساعة أو عدم الحضور بيتحسب الإيداع.",
+  "demo_verify_code": "1234"
+ },
+ "branches": [
+  {
+   "slug": "gomhoria",
+   "name_ar": "فرع الجمهورية",
+   "address_ar": "شارع الجمهورية، فوق صيدلية النور",
+   "landmark_ar": "أمام مسجد النور، على بعد دقيقتين من ميدان الشناوي",
+   "floor_note_ar": "الدور التاني، فيه أسانسير · الفرع الرئيسي، وفيه الأشعة والمعمل.",
+   "phone": "050 000 0000",
+   "is_primary": true,
+   "last_appointment_local": "20:30",
+   "hours": [
+    {
+     "weekday": 6,
+     "is_closed": false,
+     "opens_local": "10:00",
+     "closes_local": "21:00"
+    },
+    {
+     "weekday": 0,
+     "is_closed": false,
+     "opens_local": "10:00",
+     "closes_local": "21:00"
+    },
+    {
+     "weekday": 1,
+     "is_closed": false,
+     "opens_local": "10:00",
+     "closes_local": "21:00"
+    },
+    {
+     "weekday": 2,
+     "is_closed": false,
+     "opens_local": "10:00",
+     "closes_local": "21:00"
+    },
+    {
+     "weekday": 3,
+     "is_closed": false,
+     "opens_local": "10:00",
+     "closes_local": "21:00"
+    },
+    {
+     "weekday": 4,
+     "is_closed": false,
+     "opens_local": "10:00",
+     "closes_local": "21:00"
+    },
+    {
+     "weekday": 5,
+     "is_closed": false,
+     "opens_local": "16:00",
+     "closes_local": "21:00"
+    }
+   ]
+  },
+  {
+   "slug": "geish",
+   "name_ar": "فرع الجيش",
+   "address_ar": "شارع الجيش، برج المحكمة، الدور الرابع",
+   "landmark_ar": "فوق معمل المختبر، قبل حديقة الأطفال بجارين",
+   "floor_note_ar": "الدور الرابع، الأسانسير على يمين المدخل · فرع المساء، مخصص للتقويم والتجميل.",
+   "phone": "050 000 0001",
+   "is_primary": false,
+   "last_appointment_local": "20:30",
+   "hours": [
+    {
+     "weekday": 6,
+     "is_closed": false,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    },
+    {
+     "weekday": 0,
+     "is_closed": false,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    },
+    {
+     "weekday": 1,
+     "is_closed": false,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    },
+    {
+     "weekday": 2,
+     "is_closed": false,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    },
+    {
+     "weekday": 3,
+     "is_closed": false,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    },
+    {
+     "weekday": 4,
+     "is_closed": false,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    },
+    {
+     "weekday": 5,
+     "is_closed": true,
+     "opens_local": "12:00",
+     "closes_local": "22:00"
+    }
+   ]
+  }
+ ],
+ "doctors": [
+  {
+   "slug": "tarik-fathy",
+   "name_ar": "د. طارق فتحي",
+   "specialty_ar": "زراعة الأسنان وجراحة الفم",
+   "note_ar": "مؤسس العيادة · 14 سنة",
+   "years_experience": 14,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 0
+  },
+  {
+   "slug": "hala-shaban",
+   "name_ar": "د. هالة شعبان",
+   "specialty_ar": "تقويم الأسنان",
+   "note_ar": "تقويم معدني وشفاف · 11 سنة",
+   "years_experience": 11,
+   "branches": [
+    "geish"
+   ],
+   "sort": 1
+  },
+  {
+   "slug": "omar-lotfy",
+   "name_ar": "د. عمر لطفي",
+   "specialty_ar": "حشو وعلاج العصب",
+   "note_ar": "علاج عصب تحت الميكروسكوب · 9 سنين",
+   "years_experience": 9,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 2
+  },
+  {
+   "slug": "noha-darwish",
+   "name_ar": "د. نهى درويش",
+   "specialty_ar": "تجميل وتيجان",
+   "note_ar": "فينير وهوليود سمايل · 10 سنين",
+   "years_experience": 10,
+   "branches": [
+    "geish"
+   ],
+   "sort": 3
+  },
+  {
+   "slug": "salma-hegazy",
+   "name_ar": "د. سلمى حجازي",
+   "specialty_ar": "علاج اللثة",
+   "note_ar": "لثة وجراحة لثة · 8 سنين",
+   "years_experience": 8,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 4
+  },
+  {
+   "slug": "karim-badawy",
+   "name_ar": "د. كريم بدوي",
+   "specialty_ar": "جراحة وخلع",
+   "note_ar": "ضروس العقل والحالات الجراحية · 12 سنة",
+   "years_experience": 12,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 5
+  },
+  {
+   "slug": "iman-gaber",
+   "name_ar": "د. إيمان جابر",
+   "specialty_ar": "تركيبات",
+   "note_ar": "زيركون وإيماكس · 7 سنين",
+   "years_experience": 7,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 6
+  },
+  {
+   "slug": "mostafa-abdallah",
+   "name_ar": "د. مصطفى عبد الله",
+   "specialty_ar": "أسنان أطفال",
+   "note_ar": "أطفال من 3 سنين · 9 سنين",
+   "years_experience": 3,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 7
+  },
+  {
+   "slug": "youssef-kamel",
+   "name_ar": "د. يوسف كامل",
+   "specialty_ar": "تشخيص وأشعة",
+   "note_ar": "أشعة مقطعية وخطط علاج · 6 سنين",
+   "years_experience": 6,
+   "branches": [
+    "gomhoria"
+   ],
+   "sort": 8
+  }
+ ],
+ "treatments": [
+  {
+   "slug": "implant",
+   "category_ar": "زراعة وجراحة",
+   "title_ar": "زراعة الأسنان",
+   "summary_ar": "زرعة التيتانيوم بتتحط في عضم الفك بدل جذر السن المخلوع، وبعدها التاج.",
+   "for_whom_ar": "لحد فقد سن واحد أو أكتر، وعضمه كافي أو ممكن يتعالج.",
+   "price_from_piasters": 1200000,
+   "price_unit_ar": "للزرعة",
+   "time_text_ar": "الجراحة ساعة، والعضم بياخد من 3 لـ 6 شهور قبل التاج.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "أشعة مقطعية وتخطيط قبل الزراعة",
+    "الزرعة والجراحة والمتابعة 3 شهور",
+    "التاج بيتحسب لوحده"
+   ],
+   "prices": [
+    {
+     "name_ar": "زرعة كورية الزرعة فقط",
+     "note_ar": "الزرعة فقط",
+     "price_piasters": 1200000
+    },
+    {
+     "name_ar": "زرعة ألماني الزرعة فقط",
+     "note_ar": "الزرعة فقط",
+     "price_piasters": 2000000
+    },
+    {
+     "name_ar": "تاج فوق الزرعة زيركون",
+     "note_ar": "زيركون",
+     "price_piasters": 600000
+    },
+    {
+     "name_ar": "فك كامل من 4 لـ 6 زرعات، للفك الواحد",
+     "note_ar": "من 4 لـ 6 زرعات، للفك الواحد",
+     "price_piasters": 25000000
+    }
+   ],
+   "sort": 0
+  },
+  {
+   "slug": "veneer",
+   "category_ar": "تجميل",
+   "title_ar": "فينير",
+   "summary_ar": "قشرة رقيقة من البورسلين بتتلزق على وش السن لتغيير لونه أو شكله.",
+   "for_whom_ar": "لأسنان سليمة الشكل بس لونها أو حوافها مش عاجباك.",
+   "price_from_piasters": 550000,
+   "price_unit_ar": "للسن",
+   "time_text_ar": "جلستين على أسبوع، والمعمل بياخد 5 أيام.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "تصوير وتجربة على صورتك قبل أي برد",
+    "البرد والتلزيق",
+    "التركيبة النهائية في جلسة تانية"
+   ],
+   "prices": [
+    {
+     "name_ar": "فينير بورسلين السن الواحد",
+     "note_ar": "السن الواحد",
+     "price_piasters": 550000
+    },
+    {
+     "name_ar": "فينير بدون برد السن الواحد",
+     "note_ar": "السن الواحد",
+     "price_piasters": 650000
+    },
+    {
+     "name_ar": "تجربة الابتسامة مش التركيبة النهائية",
+     "note_ar": "مش التركيبة النهائية",
+     "price_piasters": 250000
+    }
+   ],
+   "sort": 1
+  },
+  {
+   "slug": "hollywood-smile",
+   "category_ar": "تجميل",
+   "title_ar": "هوليود سمايل",
+   "summary_ar": "خطة متكاملة للثمانية أو العشرة أسنان اللي بتظهر في الضحكة.",
+   "for_whom_ar": "لحد عايز تغيير شامل، مش سن واحد.",
+   "price_from_piasters": 4500000,
+   "price_unit_ar": "للابتسامة",
+   "time_text_ar": "3 جلسات على أسبوعين.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "تصوير وتحليل الوش والضحكة",
+    "تجربة على صورتك وموافقتك قبل البرد",
+    "التركيب والمتابعة"
+   ],
+   "prices": [
+    {
+     "name_ar": "هوليود سمايل 8 أسنان فينير",
+     "note_ar": "فينير",
+     "price_piasters": 4500000
+    },
+    {
+     "name_ar": "هوليود سمايل 10 أسنان فينير",
+     "note_ar": "فينير",
+     "price_piasters": 5500000
+    },
+    {
+     "name_ar": "مع تبييض قبل التركيب",
+     "note_ar": "قبل التركيب",
+     "price_piasters": 300000
+    }
+   ],
+   "sort": 2
+  },
+  {
+   "slug": "whitening",
+   "category_ar": "تجميل",
+   "title_ar": "تبييض",
+   "summary_ar": "تبييض بالجل في العيادة، وبيتعمل بعد تنظيف الجير.",
+   "for_whom_ar": "لون أصفر أو بقع من الشاي والقهوة، مش حشو أو تيجان.",
+   "price_from_piasters": 300000,
+   "price_unit_ar": "للجلسة",
+   "time_text_ar": "جلسة واحدة 60 دقيقة.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "تنظيف الجير قبل الجلسة",
+    "الجل والمادة",
+    "جلسة متابعة بعد أسبوعين"
+   ],
+   "prices": [
+    {
+     "name_ar": "تبييض العيادة الجلسة",
+     "note_ar": "الجلسة",
+     "price_piasters": 300000
+    },
+    {
+     "name_ar": "تبييض منزلي طقم مع الجل",
+     "note_ar": "طقم مع الجل",
+     "price_piasters": 180000
+    },
+    {
+     "name_ar": "تنظيف جير قبل التبييض لازم",
+     "note_ar": "لازم",
+     "price_piasters": 60000
+    }
+   ],
+   "sort": 3
+  },
+  {
+   "slug": "clear-ortho",
+   "category_ar": "تقويم",
+   "title_ar": "تقويم شفاف",
+   "summary_ar": "تقويم شفاف متحرك، بيتغير كل أسبوعين، وبيتشال وقت الأكل.",
+   "for_whom_ar": "لحد عنده تزاحم بسيط أو متوسط، مش مشاكل في العضم.",
+   "price_from_piasters": 140000,
+   "price_unit_ar": "للشهر",
+   "time_text_ar": "من 12 لـ 18 شهر على حسب الحالة.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "أشعة وتحليل ومحاكاة الحركة",
+    "كل الأطقم والمتابعة الشهرية",
+    "المثبت بعد الخلاص"
+   ],
+   "prices": [
+    {
+     "name_ar": "تقويم شفاف الشهر",
+     "note_ar": "الشهر",
+     "price_piasters": 140000
+    },
+    {
+     "name_ar": "تقويم معدني الشهر",
+     "note_ar": "الشهر",
+     "price_piasters": 80000
+    },
+    {
+     "name_ar": "استشارة تقويم بالأشعة تُخصم من العلاج",
+     "note_ar": "تُخصم من العلاج",
+     "price_piasters": 25000
+    },
+    {
+     "name_ar": "مثبت بعد التقويم مرة واحدة",
+     "note_ar": "مرة واحدة",
+     "price_piasters": 100000
+    }
+   ],
+   "sort": 4
+  },
+  {
+   "slug": "root-canal",
+   "category_ar": "حشو وعلاج",
+   "title_ar": "حشو العصب",
+   "summary_ar": "علاج العصب الملتهب أو الميت بدل خلع السن.",
+   "for_whom_ar": "لحد عنده وجع مستمر، أو حساسية بتفضل بعد ما الحشو بيقع.",
+   "price_from_piasters": 90000,
+   "price_unit_ar": "للجلسة",
+   "time_text_ar": "جلسة أو اتنين، حسب عدد القنوات.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "أشعة قبل وبعد",
+    "تنظيف القنوات وحشوها",
+    "الحشو النهائي والتاج لو السن ضعيف"
+   ],
+   "prices": [
+    {
+     "name_ar": "علاج عصب الجلسة",
+     "note_ar": "الجلسة",
+     "price_piasters": 90000
+    },
+    {
+     "name_ar": "إعادة علاج عصب حالة سابقة",
+     "note_ar": "حالة سابقة",
+     "price_piasters": 120000
+    },
+    {
+     "name_ar": "حشو كومبوزيت بعد العصب السن",
+     "note_ar": "السن",
+     "price_piasters": 70000
+    }
+   ],
+   "sort": 5
+  },
+  {
+   "slug": "crown",
+   "category_ar": "تركيبات",
+   "title_ar": "تيجان زيركون وإيماكس",
+   "summary_ar": "تاج بيغطي السن الضعيف أو المكسور، زيركون للضروس وإيماكس للأسنان اللي قدام.",
+   "for_whom_ar": "لسن معمول فيه عصب، أو مكسور، أو متغير لونه.",
+   "price_from_piasters": 450000,
+   "price_unit_ar": "للسن",
+   "time_text_ar": "جلستين على 5 أيام.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "برد السن وأخذ المقاس",
+    "التجربة قبل التثبيت",
+    "التثبيت النهائي"
+   ],
+   "prices": [
+    {
+     "name_ar": "تاج زيركون السن",
+     "note_ar": "السن",
+     "price_piasters": 450000
+    },
+    {
+     "name_ar": "تاج إيماكس السن",
+     "note_ar": "السن",
+     "price_piasters": 550000
+    }
+   ],
+   "sort": 6
+  },
+  {
+   "slug": "dentures",
+   "category_ar": "تركيبات",
+   "title_ar": "تركيبات",
+   "summary_ar": "طقم متحرك كامل أو جزئي، لما الزراعة مش مناسبة أو مش في المقدرة.",
+   "for_whom_ar": "لحد فاقد أغلب الأسنان أو كلها.",
+   "price_from_piasters": 800000,
+   "price_unit_ar": "للطقم",
+   "time_text_ar": "4 جلسات على 3 أسابيع.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "مقاسات وتجربة أكثر من مرة",
+    "تعديل بعد التسليم",
+    "تنظيف وتعليم العناية"
+   ],
+   "prices": [
+    {
+     "name_ar": "طقم جزئي للفك الواحد",
+     "note_ar": "للفك الواحد",
+     "price_piasters": 800000
+    },
+    {
+     "name_ar": "طقم كامل للفك الواحد",
+     "note_ar": "للفك الواحد",
+     "price_piasters": 1400000
+    },
+    {
+     "name_ar": "طقم فوق زرعات للفك الواحد",
+     "note_ar": "للفك الواحد",
+     "price_piasters": 6000000
+    }
+   ],
+   "sort": 7
+  },
+  {
+   "slug": "kids",
+   "category_ar": "أطفال",
+   "title_ar": "أسنان أطفال",
+   "summary_ar": "كشف وحشو وفلورايد للأسنان اللبنية، بطريقة بتقلل الخوف.",
+   "for_whom_ar": "من 3 سنين، وأول زيارة ممكن تكون من غير أي شغل.",
+   "price_from_piasters": 15000,
+   "price_unit_ar": "للكشف",
+   "time_text_ar": "جلسة 30 دقيقة.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "شرح للطفل قبل أي حاجة",
+    "أشعة لو محتاجة",
+    "متابعة كل 6 شهور"
+   ],
+   "prices": [
+    {
+     "name_ar": "كشف طفل",
+     "note_ar": "",
+     "price_piasters": 15000
+    },
+    {
+     "name_ar": "حشو لبن السن",
+     "note_ar": "السن",
+     "price_piasters": 50000
+    },
+    {
+     "name_ar": "فلورايد",
+     "note_ar": "",
+     "price_piasters": 30000
+    },
+    {
+     "name_ar": "سيلانت السن",
+     "note_ar": "السن",
+     "price_piasters": 40000
+    }
+   ],
+   "sort": 8
+  },
+  {
+   "slug": "wisdom",
+   "category_ar": "جراحة وخلع",
+   "title_ar": "خلع ضروس العقل",
+   "summary_ar": "خلع ضرس العقل المدفون أو المايل، بجراحة بسيطة وتخدير موضعي.",
+   "for_whom_ar": "لضرس بيوجع، أو بيزق الأسنان، أو فيه التهاب متكرر.",
+   "price_from_piasters": 150000,
+   "price_unit_ar": "للضرس",
+   "time_text_ar": "من 20 لـ 45 دقيقة.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "أشعة قبل الخلع",
+    "الجراحة والخياطة",
+    "متابعة بعد أسبوع"
+   ],
+   "prices": [
+    {
+     "name_ar": "خلع بسيط",
+     "note_ar": "",
+     "price_piasters": 40000
+    },
+    {
+     "name_ar": "ضرس عقل مدفون أشعة مقطعية متضمنة",
+     "note_ar": "أشعة مقطعية متضمنة",
+     "price_piasters": 150000
+    },
+    {
+     "name_ar": "خلع جراحي حالة معقدة",
+     "note_ar": "حالة معقدة",
+     "price_piasters": 250000
+    }
+   ],
+   "sort": 9
+  },
+  {
+   "slug": "gum",
+   "category_ar": "لثة",
+   "title_ar": "علاج اللثة",
+   "summary_ar": "تنظيف عميق تحت خط اللثة للجيوب الملتهبة، ومتابعة لحد ما الدم يوقف.",
+   "for_whom_ar": "للثة بتنزف مع الغسيل، أو ريحة مش بتخرج بالفرشاة.",
+   "price_from_piasters": 120000,
+   "price_unit_ar": "للجلسة",
+   "time_text_ar": "جلستين أو أربعة، حسب عدد الجيوب.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "قياس الجيوب",
+    "تنظيف عميق وتلميع",
+    "جلسة متابعة بعد شهر"
+   ],
+   "prices": [
+    {
+     "name_ar": "تنظيف جير الجلسة",
+     "note_ar": "الجلسة",
+     "price_piasters": 60000
+    },
+    {
+     "name_ar": "علاج لثة عميق ربع الفك",
+     "note_ar": "ربع الفك",
+     "price_piasters": 120000
+    },
+    {
+     "name_ar": "جراحة لثة حالة متقدمة",
+     "note_ar": "حالة متقدمة",
+     "price_piasters": 300000
+    }
+   ],
+   "sort": 10
+  },
+  {
+   "slug": "cleaning",
+   "category_ar": "وقاية",
+   "title_ar": "تنظيف الجير",
+   "summary_ar": "إزالة الجير والبقع بالسونيك، وتلميع، مرة كل 6 شهور.",
+   "for_whom_ar": "لكل حد، حتى لو مفيش شكوى.",
+   "price_from_piasters": 60000,
+   "price_unit_ar": "للجلسة",
+   "time_text_ar": "جلسة 40 دقيقة.",
+   "branch_note_ar": "فرع الجمهورية فيه الأشعة والمعمل. فرع الجيش للمتابعة والتقويم.",
+   "includes": [
+    "إزالة الجير فوق وتحت اللثة",
+    "تلميع",
+    "تعليم طريقة الفرشاة"
+   ],
+   "prices": [
+    {
+     "name_ar": "تنظيف وتلميع الجلسة",
+     "note_ar": "الجلسة",
+     "price_piasters": 60000
+    },
+    {
+     "name_ar": "تنظيف مع علاج لثة الجلسة",
+     "note_ar": "الجلسة",
+     "price_piasters": 90000
+    },
+    {
+     "name_ar": "تنظيف أطفال",
+     "note_ar": "",
+     "price_piasters": 30000
+    }
+   ],
+   "sort": 11
+  }
+ ],
+ "services": [
+  {
+   "slug": "consultation",
+   "title_ar": "كشف أول مرة",
+   "note_ar": "أشعة لو محتاجة",
+   "duration_minutes": 30,
+   "price_piasters": 15000,
+   "treatment_slug": null,
+   "doctors": [
+    "tarik-fathy",
+    "hala-shaban",
+    "omar-lotfy",
+    "noha-darwish",
+    "salma-hegazy",
+    "karim-badawy",
+    "iman-gaber",
+    "mostafa-abdallah",
+    "youssef-kamel"
+   ],
+   "sort": 0
+  },
+  {
+   "slug": "composite-filling",
+   "title_ar": "حشو كومبوزيت",
+   "note_ar": "جلسة واحدة",
+   "duration_minutes": 45,
+   "price_piasters": 70000,
+   "treatment_slug": "root-canal",
+   "doctors": [
+    "omar-lotfy"
+   ],
+   "sort": 1
+  },
+  {
+   "slug": "root-canal",
+   "title_ar": "علاج عصب",
+   "note_ar": "الجلسة الأولى",
+   "duration_minutes": 60,
+   "price_piasters": 90000,
+   "treatment_slug": "root-canal",
+   "doctors": [
+    "omar-lotfy"
+   ],
+   "sort": 2
+  },
+  {
+   "slug": "cleaning",
+   "title_ar": "تنظيف جير",
+   "note_ar": "",
+   "duration_minutes": 40,
+   "price_piasters": 60000,
+   "treatment_slug": "cleaning",
+   "doctors": [
+    "salma-hegazy"
+   ],
+   "sort": 3
+  }
+ ],
+ "staff": [
+  {
+   "email": "admin@sinan.demo",
+   "name_ar": "منال — مديرة العيادة",
+   "role": "admin",
+   "doctor_slug": null
+  },
+  {
+   "email": "reception@sinan.demo",
+   "name_ar": "هند — الاستقبال",
+   "role": "reception",
+   "doctor_slug": null
+  },
+  {
+   "email": "omar@sinan.demo",
+   "name_ar": "د. عمر لطفي",
+   "role": "doctor",
+   "doctor_slug": "omar-lotfy"
+  }
+ ],
+ "demo_patients": [
+  {
+   "full_name": "أحمد سمير",
+   "phone": "01000000001"
+  },
+  {
+   "full_name": "منى عبد الرحمن",
+   "phone": "01000000002"
+  },
+  {
+   "full_name": "يوسف الشريف",
+   "phone": "01000000003"
+  }
+ ],
+ "demo_bookings": [
+  {
+   "days_ahead": 1,
+   "time": "10:30",
+   "service": "composite-filling",
+   "patient": 0,
+   "status": "CONFIRMED",
+   "payment": "PAID"
+  },
+  {
+   "days_ahead": 1,
+   "time": "11:30",
+   "service": "root-canal",
+   "patient": 1,
+   "status": "PENDING_DEPOSIT",
+   "payment": "INITIATED",
+   "hold_minutes": 25
+  },
+  {
+   "days_ahead": 1,
+   "time": "13:00",
+   "service": "consultation",
+   "patient": 1,
+   "status": "HELD",
+   "payment": null,
+   "hold_minutes": 15
+  },
+  {
+   "days_ahead": 2,
+   "time": "16:30",
+   "service": "consultation",
+   "patient": 2,
+   "status": "CONFIRMED",
+   "payment": "PAID"
+  },
+  {
+   "days_ahead": 1,
+   "time": "12:30",
+   "service": "consultation",
+   "patient": 2,
+   "status": "CANCELLED",
+   "payment": "REFUNDED",
+   "refund_kind": "automatic"
+  },
+  {
+   "days_ahead": 3,
+   "time": "17:00",
+   "service": "cleaning",
+   "patient": 0,
+   "status": "CONFIRMED",
+   "payment": "PAID"
+  },
+  {
+   "days_ahead": 0,
+   "time": "09:30",
+   "service": "consultation",
+   "patient": 2,
+   "status": "EXPIRED",
+   "payment": "INITIATED"
+  }
+ ]
+}
