@@ -2,6 +2,7 @@
 const express = require('express');
 const config = require('../config');
 const { AppError } = require('../http/errors');
+const { createLimiter } = require('../http/ratelimit');
 const { readKey, withIdempotency } = require('../http/idempotency');
 const { listProviders, getProvider } = require('../payments');
 const { signPayload } = require('../payments/provider');
@@ -35,6 +36,12 @@ function depositPayload(db, bookingId) {
 
 function paymentRoutes(db) {
   const router = express.Router();
+  // The HTML verification form is the same door as POST /api/manage/session: a booking
+  // code plus a phone number, then the verification code. It had no limiter at all, so a
+  // caller could try phone numbers and verification codes as fast as the socket allowed
+  // (measured at ~570 attempts a second) while the JSON endpoint was capped at 12 a minute.
+  // One limiter for both doors, keyed the same way, so a caller cannot pick the looser one.
+  const verifyLimiter = createLimiter({ name: 'booking-verify', windowMs: 60_000, max: 12 });
 
   // ---- API -------------------------------------------------------------
   router.post('/api/bookings/:code/deposit', (req, res, next) => {
@@ -184,7 +191,7 @@ function paymentRoutes(db) {
     return true;
   }
 
-  router.post('/b/:code/verify', (req, res, next) => {
+  router.post('/b/:code/verify', verifyLimiter, (req, res, next) => {
     try {
       const tel = vPhone(req.body.phone, { field: 'phone' });
       if (Object.keys(tel.errors).length) {
