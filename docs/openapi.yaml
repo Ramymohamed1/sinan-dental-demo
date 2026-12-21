@@ -242,6 +242,109 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    Booking:
+      type: object
+      description: >
+        The booking shape returned by the booking and manage endpoints. Amounts are integer
+        piasters, times are UTC epoch milliseconds plus clinic-local strings.
+      properties:
+        code: { type: string, example: SN-7K3M2QX9 }
+        status:
+          type: string
+          enum: [HELD, PENDING_DEPOSIT, CONFIRMED, ARRIVED, IN_CHAIR, DONE, EXPIRED, CANCELLED]
+        version: { type: integer }
+        currency: { type: string, example: EGP }
+        startsAtUtc: { type: integer }
+        startsAtLocal: { type: string, example: '2026-12-26T10:00:00' }
+        startsAtDisplay: { type: string }
+        dateDisplay: { type: string }
+        timeDisplay: { type: string }
+        durationMinutes: { type: integer }
+        pricePiasters: { type: integer, description: snapshotted when the booking is created }
+        depositPiasters: { type: integer, description: snapshotted when the booking is created }
+        holdExpiresAt: { type: integer, nullable: true }
+        holdExpiresAtDisplay: { type: string, nullable: true }
+        holdRemainingMinutes: { type: integer, nullable: true }
+        refundDeadlineAt:
+          type: integer
+          description: >
+            Last instant at which cancelling refunds the deposit in full (start minus the
+            clinic window). It moves with a reschedule only while it has not already passed.
+        refundDeadlineDisplay: { type: string }
+        service:
+          type: object
+          properties:
+            id: { type: integer }
+            slug: { type: string }
+            titleAr: { type: string }
+            noteAr: { type: string }
+            durationMinutes: { type: integer }
+            pricePiasters: { type: integer }
+        clinic:
+          type: object
+          properties:
+            nameAr: { type: string }
+            addressAr: { type: string }
+            landmarkAr: { type: string }
+            phone: { type: string }
+        doctor:
+          type: object
+          properties:
+            id: { type: integer }
+            nameAr: { type: string }
+            specialtyAr: { type: string }
+        patient:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            phone: { type: string }
+            verified:
+              type: boolean
+              description: false while the booking is unverified and the row is provisional
+        payment:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            provider: { type: string }
+            method: { type: string }
+            amountPiasters: { type: integer }
+            status: { type: string, enum: [INITIATED, PROCESSING, PAID, FAILED, REFUND_PENDING, REFUNDED] }
+            providerRef: { type: string }
+            paidAtDisplay: { type: string, nullable: true }
+        deposit:
+          $ref: '#/components/schemas/DepositState'
+        policy:
+          type: object
+          properties:
+            textAr: { type: string }
+            lines: { type: array, items: { type: string }, description: at most two }
+            cancelWindowHours: { type: integer }
+            insideWindow: { type: boolean }
+            depositRefundable: { type: boolean }
+        actions:
+          type: object
+          properties:
+            canCancel: { type: boolean }
+            canReschedule: { type: boolean }
+            canPay: { type: boolean }
+    DepositState:
+      type: object
+      description: >
+        Every state carries an icon name, an Arabic label and one sentence, so a screen never
+        relies on colour alone.
+      properties:
+        state:
+          type: string
+          enum: [pending, processing, failed, confirmed, expired, paid_after_expiry, cancelled, forfeited, refunded]
+        icon: { type: string, enum: [clock, spinner, alert, check, lock, refund, x] }
+        labelAr: { type: string }
+        sentenceAr: { type: string }
+        amountPiasters: { type: integer }
+        deadline: { type: integer, nullable: true }
+        deadlineDisplay: { type: string, nullable: true }
+        remainingMinutes: { type: integer, nullable: true }
     Error:
       type: object
       required: [code, messageAr, retryable]

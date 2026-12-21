@@ -9,6 +9,16 @@ patient exists, and the clinic name, doctors, prices and reviews are fictional.
 
 ## Stack, and why
 
+**SQLite is demo-only.** It is the right choice for a demo that has to run on a laptop with
+no setup, and it is not the right choice for a clinic with several receptionists, several
+devices and a backup policy. The Postgres path is short because nothing depends on SQLite
+beyond the driver: replace `better-sqlite3` with `pg`, translate the schema (it uses no
+SQLite-only constructs except the partial unique index, which Postgres spells as a partial
+unique index too), set `DB_FILE`/`DATABASE_URL`, and move the `BEGIN IMMEDIATE` transaction to
+`SELECT ... FOR UPDATE` on the doctor row or a Postgres exclusion constraint with
+`btree_gist`. Everything above the database - the domain, the deposit state machine, the
+provider interface - is unchanged.
+
 **Node.js + Express + SQLite (better-sqlite3).**
 
 - Rami works in Node, so the code is his to own and change.
@@ -119,6 +129,42 @@ Patients may move their own booking until `RESCHEDULE_MIN_LEAD_MINUTES` (default
 before it starts; staff can move it at any time. The deposit travels with the booking and
 the new cells are taken in the same transaction that releases the old ones. The two-hour
 lead is configurable and is still with the clinic owner for a decision.
+
+## Hardening round
+
+- **Expired holds never block.** The booking transaction releases any expired hold on the
+  cells before inserting, so a dead hold does not need the sweeper to clear the way. Tested
+  with no cleanup job running.
+- **Cells and waste.** The grid step is 30 minutes. A booking claims `ceil(duration / 30)`
+  cells: 30 and 60 minute services fill their cells exactly, a 45 minute service claims two
+  cells and wastes 15 minutes of the second, a 90 minute service claims three and wastes
+  nothing. All cells are written in one transaction, and a reschedule releases the old cells
+  and claims the new ones in the same transaction, so a failed move leaves the original
+  booking intact.
+- **Codes.** Booking codes are `SN-` plus eight symbols from a 32-symbol alphabet generated
+  from CSPRNG bytes: 32^8 = 2^40, about 1.1e12 possibilities. A code alone is never enough;
+  managing a booking also needs the phone on it and the verification code. Session and manage
+  tokens are 32 random bytes.
+- **Provisional patients.** Details are stored on the booking (`contact_name`,
+  `contact_phone`); the patient register is only touched when a deposit is verified, so an
+  unverified visitor can neither attach to nor detect an existing patient by typing a phone
+  number. Abandoned provisional rows are deleted on expiry and cancellation.
+- **Hold caps.** `MAX_ACTIVE_HOLDS_PER_IP` (5) live holds per address and
+  `MAX_ACTIVE_HOLDS_PER_PHONE` (2) per contact number, plus the 20-per-minute creation
+  limiter.
+- **Webhooks.** The HMAC covers intent, outcome, amount, currency and timestamp; the
+  timestamp must be inside `WEBHOOK_TOLERANCE_SECONDS` (300); the compare is constant time;
+  the amount, the currency and the payment's own booking are all checked against the server's
+  record. A callback that arrives before the payment reached PROCESSING is still applied.
+- **Reconciliation.** A payment stuck in PROCESSING past `RECONCILE_AFTER_MINUTES` (10) is
+  re-queried at the provider by a sweep, and staff can press the verify button for one
+  payment.
+- **Money.** Price and deposit are snapshotted on the booking. Percentage deposits round the
+  piaster result with `Math.round`, then up to the next whole pound, then clamp between the
+  floor and the service price.
+- **Refund deadline.** Stored on the booking as start minus the clinic window. A reschedule
+  moves it only while it has not already passed, so moving an appointment cannot manufacture
+  a refund.
 
 ## Double-booking
 

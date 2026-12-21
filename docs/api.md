@@ -67,6 +67,21 @@ sentenceAr, amountPiasters, deadline, remainingMinutes }`.
 `POST /api/payments/:provider/callback` — provider webhook. Raw body, HMAC in
 `x-demo-signature`. This is the only path to PAID.
 
+## The booking object
+
+Every booking response carries the same shape (see the `Booking` schema in
+`docs/openapi.yaml`): `code`, `status`, `version`, `currency`, the UTC and clinic-local
+start, `durationMinutes`, `pricePiasters` and `depositPiasters` snapshotted at creation,
+`holdExpiresAt` with `holdRemainingMinutes`, `refundDeadlineAt` with
+`refundDeadlineDisplay`, the `service`, `clinic`, `doctor` and `patient` blocks (the
+patient block carries `verified: false` while the row is provisional), the `payment`, the
+`deposit` state object and `actions` (`canCancel`, `canReschedule`, `canPay`).
+
+The deposit state object is `{ state, icon, labelAr, sentenceAr, amountPiasters,
+deadline, deadlineDisplay, remainingMinutes }` and `state` is one of `pending`,
+`processing`, `failed`, `confirmed`, `expired`, `paid_after_expiry`, `cancelled`,
+`forfeited`, `refunded`.
+
 ## Patient manage
 
 `POST /api/manage/session` — `{ code, phone, otp }`. The demo verification code is fixed
@@ -93,6 +108,23 @@ Session cookie `sinan_staff` (httpOnly, SameSite=Lax). Every mutating request ne
 `POST /api/staff/bookings/:code/cancel` — clinic cancellation, always full refund
 `POST /api/staff/bookings/:code/no-show` — forfeits the deposit
 `POST /api/staff/patients/:id/tooth` — `{ tooth, condition, surfaces, note? }`
+
+## Reaching a state on purpose (demo hook)
+
+Screenshots and reviews need states that are awkward to reach by hand:
+
+```bash
+npm run demo:state -- SN-XXXXXXXX processing
+npm run demo:state -- SN-XXXXXXXX failed
+npm run demo:state -- SN-XXXXXXXX paid-after-expiry
+npm run demo:state -- SN-XXXXXXXX cancelled      # paid + late cancel: deposit forfeited
+npm run demo:state -- SN-XXXXXXXX refunded
+npm run demo:state -- SN-XXXXXXXX expired
+```
+
+The hook calls the same domain code the API calls; it only writes directly where the state
+is defined by a clock (an expired hold) or by a provider that has not answered yet
+(`processing`).
 
 ## Pages
 
