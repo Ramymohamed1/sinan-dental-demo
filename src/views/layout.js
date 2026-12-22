@@ -122,7 +122,8 @@ label{display:block;font-size:11.5px;font-weight:700;color:var(--mute);margin:10
   cursor:pointer;text-decoration:none;box-shadow:0 10px 22px rgba(22,104,204,.22);width:100%}
 .btn:hover{background:var(--blue-d);border-color:var(--blue-d)}
 .btn.ghost{background:#fff;color:var(--blue);border-color:#BFDCF7;box-shadow:none}
-.btn.danger{background:#C0392B;border-color:#C0392B;box-shadow:none}
+.btn.danger{background:#fff;color:#A8331F;border-color:#E2B7AE;box-shadow:none}
+.btn.danger:hover{background:#FDF4F2;color:#8E2C1B;border-color:#C0392B}
 .btn[disabled]{opacity:.45;cursor:default;box-shadow:none}
 .btn.sm{height:36px;padding:0 13px;font-size:11.5px;width:auto}
 .pform{margin-top:10px}
