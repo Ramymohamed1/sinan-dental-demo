@@ -289,7 +289,7 @@ def home():
       </div>
       <a class="slotmini" href="booking.html">
         <span class="ic"><svg viewBox="0 0 24 24"><use href="#i-cal"/></svg></span>
-        <span><em>أقرب ميعاد فاضي</em><b>الاثنين <span class="num">21</span> ديسمبر · <span class="num">10:30</span></b></span>
+        <span><em>أقرب ميعاد فاضي</em><b data-nearest-slot>شوف المواعيد المتاحة</b></span>
         <span class="go">اختار</span>
       </a>
     </div>
@@ -604,6 +604,46 @@ BOOKING_JS = ('<script src="assets/api.js"></script>\n'
               '<script src="assets/booking.js"></script>')
 
 
+# The nearest free appointment is a fact about the clinic's calendar, not about the day
+# the site was built: a baked date is wrong the morning after the build, and a past date
+# is worse than no date. The line ships as a neutral label and is filled from the API.
+HOME_JS = """<script>
+(function () {
+  var el = document.querySelector('[data-nearest-slot]');
+  if (!el || !window.fetch) return;
+  var WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function get(u) {
+    return fetch(u, { headers: { Accept: 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('http');
+      return r.json();
+    });
+  }
+  get('/api/catalog').then(function (c) {
+    var svc = (c.services || [])[0];
+    if (!svc) throw new Error('no service');
+    return get('/api/availability/days?service=' + encodeURIComponent(svc.slug) + '&days=7');
+  }).then(function (j) {
+    var day = ((j && j.days) || []).filter(function (x) {
+      return x.isOpen && x.availableCount > 0 && x.date >= today();
+    })[0];
+    if (!day) throw new Error('no day');
+    return get('/api/availability?service=' + encodeURIComponent(j.service.slug) + '&date=' + day.date)
+      .then(function (a) {
+        var slot = ((a && a.slots) || []).filter(function (x) { return x.state === 'available'; })[0];
+        if (!slot) throw new Error('no slot');
+        var p = day.date.split('-');
+        var dt = new Date(+p[0], +p[1] - 1, +p[2]);
+        el.innerHTML = WD[dt.getDay()] + ' <span class="num">' + dt.getDate() + '</span> ' +
+          MO[dt.getMonth()] + ' · <span class="num">' + slot.start + '</span>';
+      });
+  }).catch(function () { /* the label it shipped with is the fallback */ });
+})();
+</script>"""
+
+
 # ------------------------------------------------------------------ contact
 def contact():
     brs = clinic_block()
@@ -685,7 +725,8 @@ def main():
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy(src, dst)
 
-    page('index.html', 'سنان — طب وتجميل الأسنان في المنصورة', home(), 'index.html')
+    page('index.html', 'سنان — طب وتجميل الأسنان في المنصورة', home(), 'index.html',
+         extra_body=HOME_JS)
     page('services.html', 'الخدمات والأسعار', services_hub(), 'services.html')
     page('booking.html', 'احجز ميعاد', booking(), 'booking.html',
          extra_body=BOOKING_JS)
