@@ -140,7 +140,7 @@ def header(active):
     for h, t, short in NAV:
         cls = ' class="on"' if h == active else ''
         parts.append(f'<a href="{h}"{cls}>{short}</a>')
-    return f"""<div class="demo-bar">نسخة عرض: العيادة دي مثال مش عيادة حقيقية. الأسماء والأطباء والتقييمات والأسعار كلها نماذج، والتليفون والواتساب مش شغالين.</div><header class="hd"><div class="wrap hd-in">
+    return f"""<div class="demo-bar">نسخة عرض: العيادة دي مثال مش عيادة حقيقية. الأسماء والأطباء والتقييمات والأسعار كلها نماذج، والتليفون والواتساب مش شغالين. بيانات العرض بترجع للحالة الأولى مع كل إعادة تشغيل، ومفيش دفع حقيقي.</div><header class="hd"><div class="wrap hd-in">
   <a class="brand" href="index.html">
     <span class="mk"><svg viewBox="0 0 40 40"><defs>
       <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
