@@ -735,3 +735,10 @@ body{background:linear-gradient(180deg,#F4FBF8,#FFFFFF 42%,#EFF9F5)}
   border:1.5px solid #E2B7AE!important;box-shadow:none!important}
 .btn.danger:hover,.cta-btn.danger:hover{background:#FDF4F2!important;color:#8E2C1B!important;
   border-color:#C0392B!important;transform:none}
+
+/* The demo banner. It has to be the first thing read on every page, so it sits above
+   the header, full width, and never scrolls away inside a container. */
+.demo-bar{background:#123332;color:#fff;font-size:12.5px;font-weight:700;line-height:1.6;
+  text-align:center;padding:9px 14px}
+.demo-bar b{color:#F7B500}
+@media (max-width:600px){.demo-bar{font-size:11.5px;padding:8px 12px;text-align:start}}

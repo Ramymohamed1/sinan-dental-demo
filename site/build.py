@@ -140,7 +140,7 @@ def header(active):
     for h, t, short in NAV:
         cls = ' class="on"' if h == active else ''
         parts.append(f'<a href="{h}"{cls}>{short}</a>')
-    return f"""<header class="hd"><div class="wrap hd-in">
+    return f"""<div class="demo-bar">نسخة عرض: العيادة دي مثال مش عيادة حقيقية. الأسماء والأطباء والتقييمات والأسعار كلها نماذج، والتليفون والواتساب مش شغالين.</div><header class="hd"><div class="wrap hd-in">
   <a class="brand" href="index.html">
     <span class="mk"><svg viewBox="0 0 40 40"><defs>
       <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
@@ -159,7 +159,7 @@ def header(active):
       <span class="pi"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></span>
       <span><span class="k">الحجز والاستفسار</span><b class="num">{CFG['tel']}</b></span>
     </a>
-    <a class="btn sm" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>احجز موعدك</a>
+    <a class="btn sm" href="booking.html">احجز الميعاد</a>
   </div>
   <nav class="nav">{"".join(parts)}</nav>
 </div></header>
@@ -183,7 +183,7 @@ def footer():
       </svg></span><span><span class="wm">{CFG['name']}</span></span></a>
       <p class="tg">سنان في المنصورة من {CFG['since']}. أسعار معلنة، وتسعة أطباء بتخصصات،
       وكنت خايفة... الحجز على واتساب وبيتأكد في نفس اليوم.</p>
-      <p class="tg" style="margin-top:8px"><span class="num">{CFG['rating']}</span> من <span class="num">5</span> على جوجل · <span class="num">{CFG['reviews']}</span> تقييم</p>
+      <p class="tg" style="margin-top:8px"><span class="num">{CFG['rating']}</span> من <span class="num">5</span> · <span class="num">{CFG['reviews']}</span> تقييم · أرقام عينة للعرض</p>
       <div class="soc">
         <a href="{wa()}" aria-label="واتساب"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></a>
         <a href="{CFG['tel_href']}" aria-label="اتصل"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></a>
@@ -277,13 +277,13 @@ def home():
       <p class="lede">الكشف <span class="num">150</span> جنيه، والعلاج بيبدأ بعد ما تعرف خطته وسعره.
       الأسعار منشورة، ومفيش سعر بيتغير في الاستقبال.</p>
       <div class="acts">
-        <a class="btn" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>احجز على واتساب</a>
+        <a class="btn" href="booking.html">احجز الميعاد</a>
         <a class="btn ghost" href="services.html">شوف الخدمات</a>
       </div>
       <div class="rate">
         <span class="stars">{stars()}</span>
         <b class="num">{CFG['rating']}</b>
-        <span class="sm">من <span class="num">5</span> · <span class="num">{CFG['reviews']}</span> تقييم على جوجل</span>
+        <span class="sm">من <span class="num">5</span> · <span class="num">{CFG['reviews']}</span> تقييم · أرقام عينة للعرض</span>
         <span class="avwrap"><span class="avs">{av()}{av()}{av()}{av()}</span>
         <span class="cap">صور توضيحية</span></span>
       </div>
@@ -320,7 +320,7 @@ def home():
     <div><span class="ic"><svg viewBox="0 0 24 24"><use href="#i-cal"/></svg></span>
       <span class="tx"><b class="num">12</b><span class="lb">سنة في المنصورة</span></span></div>
     <div><span class="ic"><svg viewBox="0 0 24 24"><use href="#i-users"/></svg></span>
-      <span class="tx"><b class="num">{CFG['patients']}</b><span class="lb">مريض من <span class="num">{CFG['since']}</span></span></span></div>
+      <span class="tx"><b class="num">24</b><span class="lb">ساعة لإلغاء مجاني</span></span></div>
     <div><span class="ic"><svg viewBox="0 0 24 24"><use href="#i-tooth"/></svg></span>
       <span class="tx"><b class="num">9</b><span class="lb">أطباء بتخصصات</span></span></div>
     <div><span class="ic"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></span>
@@ -367,8 +367,8 @@ def home():
   <section>
     <div class="sh"><div><span class="k">إزاي بنشتغل</span><h2>تلات خطوات، ومفيش مفاجآت في النص.</h2></div></div>
     <div class="steps">
-      <div class="st"><div class="k">01 · الحجز</div><h3>تحجز على واتساب</h3>
-        <p>من هنا أو من صفحة الحجز. بنأكد في نفس اليوم، ولو الميعاد اتاخد بنقترح بديل قريب.</p></div>
+      <div class="st"><div class="k">01 · الحجز</div><h3>تحجز من الموقع</h3>
+        <p>اختار الخدمة والوقت، وادفع عربون صغير أونلاين. بنأكد في نفس اليوم، ولو الميعاد اتاخد بنقترح بديل قريب.</p></div>
       <div class="st"><div class="k">02 · الكشف</div><h3>تيجي تتكشف</h3>
         <p>أشعة لو محتاجة، وكلام قبل أي شغل. الكشف <span class="num">30</span> دقيقة.</p></div>
       <div class="st"><div class="k">03 · الخطة</div><h3>تعرف السعر قبل ما نبدأ</h3>
@@ -385,9 +385,8 @@ def home():
 
   <div class="two">
     <section>
-      <div class="sh"><div><span class="k">آراء المرضى</span><h2>الناس بتقول إيه.</h2>
-        <p class="sub"><span class="num">{CFG['rating']}</span> من <span class="num">5</span> ·
-        <span class="num">{CFG['reviews']}</span> تقييم على جوجل.</p></div></div>
+      <div class="sh"><div><span class="k">آراء المرضى</span><h2>شكل صفحة الآراء.</h2>
+        <p class="sub">آراء عينة مكتوبة للعرض، مش آراء مرضى حقيقيين.</p></div></div>
       <div class="rvs">
         <blockquote><span class="stars">{stars()}</span>
           <p>«كنت بخاف من دكتور الأسنان من وأنا صغير. قعدوا يشرحوا لي كل خطوة قبل ما يعملوها.»</p>
@@ -399,7 +398,7 @@ def home():
           <p>«حجزت على واتساب بالليل، وردوا عليّ الصبح وثبتوا الميعاد.»</p>
           <cite>{av()}<span><b>كريم م.</b><span>تنظيف جير</span></span></cite></blockquote>
       </div>
-      <p style="margin-top:12px"><a class="link" href="reviews.html">آراء أكتر وتقييمات جوجل</a></p>
+      <p style="margin-top:12px"><a class="link" href="reviews.html">آراء أكتر (عينة)</a></p>
     </section>
 
     <section>
@@ -416,7 +415,7 @@ def home():
   </section>
 </div>
 
-<section class="ref-exp"><div><p class="eyebrow">تجربة مختلفة</p><h2>تجربة مختلفة من أول دخولك العيادة</h2><p>أحدث الأجهزة، تعقيم كامل، فريق متخصص، وخطط تقسيط ميسرة — كل ده في مكان واحد، وبخطة مكتوبة قبل ما نبدأ.</p><p><strong>+12 سنة خبرة</strong> · بيانات عرض تجريبية</p><a class="btn" href="/booking/">احجز موعدك</a></div><img src="/assets/img/band-cta.jpg" alt="داخل عيادة أسنان — صورة توضيحية" loading="lazy"></section><section class="band"><div class="wrap band-in">
+<section class="ref-exp"><div><p class="eyebrow">تجربة مختلفة</p><h2>تجربة مختلفة من أول دخولك العيادة</h2><p>أحدث الأجهزة، تعقيم كامل، فريق متخصص، وخطط تقسيط ميسرة — كل ده في مكان واحد، وبخطة مكتوبة قبل ما نبدأ.</p><p><strong>+12 سنة خبرة</strong> · بيانات عرض تجريبية</p><a class="btn" href="booking.html">احجز الميعاد</a></div><img src="/assets/img/band-cta.jpg" alt="داخل عيادة أسنان — صورة توضيحية" loading="lazy"></section><section class="band"><div class="wrap band-in">
   <div>{slot_photo(150, 'صورة عينة', src='band-cta.jpg', alt='داخل عيادة أسنان — صورة توضيحية')}</div>
   <div>
     <h2>جاهز تبدأ رحلة ابتسامتك؟</h2>

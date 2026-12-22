@@ -68,9 +68,8 @@ def about(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
         الحاجة اللي بتستخدم مرة واحدة بتترمي، مش بتتعاد.</div>
       </div>
       <div class="cblock"><div class="k">الأرقام</div>
-        <div class="s"><span class="num">{CFG['patients']}</span> مريض من {CFG['since']} ·
-        <span class="num">{CFG['rating']}</span> من <span class="num">5</span> على جوجل من
-        <span class="num">{CFG['reviews']}</span> تقييم · <span class="num">9</span> أطباء.</div>
+        <div class="s">سنان في المنصورة من {CFG['since']} · <span class="num">9</span> أطباء ·
+        أسعار منشورة · أرقام عينة للعرض.</div>
       </div>
     </div>
     <div>
@@ -145,9 +144,8 @@ def reviews(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
 <div class="wrap">
   <div class="ph">
     <div class="eyebrow">آراء المرضى</div>
-    <h1><span class="num">{CFG['rating']}</span> من <span class="num">5</span> على جوجل.</h1>
-    <p class="lede">من <span class="num">{CFG['reviews']}</span> تقييم على جوجل، و<span class="num">6,400</span>
-    مريض من {CFG['since']}. اللي تحت مقتطفات من التقييمات، والاسم مختصر.</p>
+    <h1>شكل صفحة الآراء.</h1>
+    <p class="lede">آراء عينة مكتوبة للعرض، مش آراء مرضى حقيقيين. الأسماء مختصرة، والصور مواضع جاهزة.</p>
     <div class="meta">
       <span class="fine"><span class="num">{CFG['rating']}</span> · <span class="num">{CFG['reviews']}</span> تقييم</span>
     </div>
@@ -168,7 +166,7 @@ def reviews(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
       <div class="st"><div class="k">بعد الجلسة</div><h3>بنبعت رسالة</h3>
         <p>سؤال واحد: عاملة إيه؟ لو فيه وجع أو حاجة مش طبيعية، بنشوفك من غير فلوس.</p></div>
       <div class="st"><div class="k">التقييم</div><h3>بنقراه ونرد</h3>
-        <p>كل تقييم على جوجل بنرد عليه، الحلو والوحش.</p></div>
+        <p>كل رأي بنرد عليه، الحلو والوحش.</p></div>
       <div class="st"><div class="k">الشكوى</div><h3>بتروح لصاحب العيادة</h3>
         <p>مش بتقف عند الاستقبال. د. طارق بيراجع الشكاوى كل أسبوع.</p></div>
     </div>
