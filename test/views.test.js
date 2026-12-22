@@ -94,3 +94,63 @@ test('a provisional patient is said plainly, a verified one is not labelled', ()
   assert.doesNotMatch(render(payload({ patient: { verified: true } })), /حجز مبدئي/);
   assert.doesNotMatch(render(payload({ patient: undefined })), /حجز مبدئي/);
 });
+
+/* Inside the refund window there is no deadline left to print: the anchor is the
+   appointment minus the window, which for a booking made inside it is a moment in the
+   past. The page used to print that past date ("آخر ميعاد للاسترجاع الكامل · خلص")
+   directly above a cancel card still promising a full refund. */
+const INSIDE = {
+  refundDeadlineAt: 1797000000000,
+  refundDeadlineDisplay: 'الأحد، ٢٠ ديسمبر في ٠٤:٣٠ م',
+  policy: {
+    lines: [
+      'الإيداع بيترجع كامل لو ألغيت قبل الميعاد بأكتر من ٢٤ ساعة.',
+      'الإلغاء في آخر ٢٤ ساعة أو عدم الحضور بيتحسب الإيداع.',
+    ],
+    cancelWindowHours: 24,
+    insideWindow: true,
+  },
+};
+
+const OUTSIDE = {
+  refundDeadlineAt: 1797862535250,
+  refundDeadlineDisplay: 'الثلاثاء، ٢٢ ديسمبر في ٠٤:٣٠ م',
+  policy: {
+    lines: [
+      'الإيداع بيترجع كامل لو ألغيت قبل الميعاد بأكتر من ٢٤ ساعة.',
+      'الإلغاء في آخر ٢٤ ساعة أو عدم الحضور بيتحسب الإيداع.',
+    ],
+    cancelWindowHours: 24,
+    insideWindow: false,
+  },
+};
+
+test('inside the refund window the page states the term, never a past deadline', () => {
+  const html = render(payload(INSIDE));
+  assert.doesNotMatch(html, /آخر ميعاد للاسترجاع الكامل/, 'no deadline row once the window is closed');
+  assert.doesNotMatch(html, /٢٠ ديسمبر/, 'a past date is never printed');
+  assert.doesNotMatch(html, /data-refund-deadline=/, 'and the client gets no timestamp to count down to');
+  assert.match(html, /data-refund-window="closed"/);
+  assert.match(html, /الإيداع مش بيرجع/, 'the term is said in words');
+  assert.match(html, /data-refund-notice="closed"/, 'the same term is visible before paying');
+  assert.doesNotMatch(html, /بيترجع كامل/, 'the clinic line that cannot apply to this booking is not printed');
+});
+
+test('inside the window the cancel card does not promise a refund this booking cannot get', () => {
+  const html = render(payload(INSIDE));
+  const at = html.indexOf('إلغاء الحجز');
+  const card = html.slice(at, at + 900);
+  assert.ok(at > -1, 'the cancel card is rendered');
+  assert.doesNotMatch(card, /بيترجع كامل/, 'the clinic policy line would be false for this booking');
+  assert.match(card, /مش بيرجع/);
+});
+
+test('outside the window the deadline and the promise are the real ones', () => {
+  const html = render(payload(OUTSIDE));
+  assert.match(html, /آخر ميعاد للاسترجاع الكامل/);
+  assert.match(html, /الثلاثاء، 22 ديسمبر في 04:30 م/);
+  assert.match(html, /data-refund-notice="open"/);
+  assert.doesNotMatch(html, /الإيداع مش بيرجع/);
+  const at = html.indexOf('إلغاء الحجز');
+  assert.match(html.slice(at, at + 900), /بيرجع كامل/, 'outside the window the promise is true');
+});

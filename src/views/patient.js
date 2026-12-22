@@ -64,8 +64,23 @@ function appointmentCard(p) {
 </div>`;
 }
 
+/* The refund term for this booking, in the booking's own terms. The clinic's policy text
+   states the rule once; a booking made inside the window can never satisfy it, so the
+   page must not repeat it as if the patient could. */
+function refundTerms(p) {
+  const policy = p.policy || {};
+  return {
+    insideWindow: !!policy.insideWindow,
+    hours: policy.cancelWindowHours || 24,
+    deadlineDisplay: p.refundDeadlineDisplay || null,
+  };
+}
+
 function depositCard(p, view) {
   const holdOver = ['EXPIRED', 'CANCELLED'].includes(p.status);
+  const terms = refundTerms(p);
+  const insideWindow = terms.insideWindow;
+  const windowHours = terms.hours;
   const deadline = p.holdExpiresAt
     ? `<div class="prow"><span class="l">آخر ميعاد للدفع</span><span class="v num">${esc(latin(p.holdExpiresAtDisplay))}
         <small>${holdOver
@@ -83,11 +98,24 @@ function depositCard(p, view) {
   // The display string is the backend's, rule included: it owns the 24h anchor and
   // the reschedule re-anchor, so the view never formats the timestamp again. The
   // timestamp rides along as a data attribute for the client-side countdown only.
-  const refundDeadline = p.refundDeadlineDisplay
-    ? `<div class="prow" data-refund-deadline="${esc(p.refundDeadlineAt || '')}">
-        <span class="l">آخر ميعاد للاسترجاع الكامل${p.policy && p.policy.insideWindow ? ' · خلص' : ''}</span>
+  //
+  // Inside the window there is no deadline left to print: the anchor is starts_at minus
+  // the window, which for a booking made inside it is a moment in the past. Printing that
+  // date said "you missed it" about a window that never existed, next to a cancel card
+  // still promising a full refund. Inside the window the term is stated in words instead.
+  const refundDeadline = insideWindow
+    ? `<div class="prow" data-refund-window="closed">
+        <span class="l">الاسترجاع</span>
+        <span class="v">الإيداع مش بيرجع<small>الميعاد فاضل عليه أقل من ${esc(latin(windowHours))} ساعة، والإلغاء في آخر ${esc(latin(windowHours))} ساعة بيتحسب الإيداع.</small></span></div>`
+    : p.refundDeadlineDisplay
+      ? `<div class="prow" data-refund-deadline="${esc(p.refundDeadlineAt || '')}">
+        <span class="l">آخر ميعاد للاسترجاع الكامل</span>
         <span class="v num">${esc(latin(p.refundDeadlineDisplay))}</span></div>`
-    : '';
+      : '';
+  // The clinic's first policy line is a promise about bookings made more than the window
+  // ahead. Inside the window it is false for this booking, so it is not printed; the
+  // second line (inside the window or no-show = the deposit is kept) is the true one.
+  const policyLines = insideWindow ? (p.policy.lines || []).slice(1) : (p.policy.lines || []);
   const refunds = p.refunds && p.refunds.length
     ? `<div class="prow"><span class="l">الاسترداد</span><span class="v">${p.refunds
         .map((r) => `${money(p, r.amountPiasters)} <small>${r.kind === 'automatic' ? 'تلقائي' : 'بيد الموظف'}</small>`)
@@ -98,7 +126,7 @@ function depositCard(p, view) {
   <div class="pbig">${money(p, p.depositPiasters)}
     <span class="pmeta" style="font-weight:600">من أصل ${money(p, p.pricePiasters)} قيمة الخدمة</span></div>
   <div class="prows">${deadline}${pay}${refundDeadline}${refunds}</div>
-  <div class="pnote">${p.policy.lines.map((line) => `<p>${esc(line)}</p>`).join('')}</div>
+  <div class="pnote">${policyLines.map((line) => `<p>${esc(line)}</p>`).join('')}</div>
 </div>`;
 }
 
@@ -117,8 +145,35 @@ function payCard(p, methods, view) {
   </div>
   <input type="hidden" name="csrf" value="${esc(p.csrf)}">
   <button class="btn" type="submit" style="margin-top:12px">كمّل الدفع · ${money(p, p.depositPiasters)}</button>
+  ${payTermsNote(p)}
   <p class="hint">دفع تجريبي: مفيش فلوس حقيقية ومفيش مزود دفع حقيقي.</p>
 </form>`;
+}
+
+/* What cancelling now would do with the money, for this booking. The clinic's first
+   policy line is a promise about bookings made more than the window ahead; inside the
+   window it is false for this booking, so the sentence is chosen by the window instead. */
+function cancelTermsLine(p) {
+  const terms = refundTerms(p);
+  if (terms.insideWindow) {
+    return `لو ألغيت دلوقتي، الإيداع مش بيرجع: الميعاد فاضل عليه أقل من ${latin(terms.hours)} ساعة.`;
+  }
+  if (terms.deadlineDisplay) {
+    return `لو ألغيت قبل ${latin(terms.deadlineDisplay)}، الإيداع بيرجع كامل.`;
+  }
+  return (p.policy && p.policy.lines && p.policy.lines[0]) || '';
+}
+
+/* The same term, stated before the patient pays rather than after. */
+function payTermsNote(p) {
+  const terms = refundTerms(p);
+  if (terms.insideWindow) {
+    return `<p class="hint" data-refund-notice="closed">الإيداع ده مش بيرجع لو ألغيت: الميعاد فاضل عليه أقل من ${esc(latin(terms.hours))} ساعة، والإلغاء في آخر ${esc(latin(terms.hours))} ساعة بيتحسب الإيداع.</p>`;
+  }
+  if (terms.deadlineDisplay) {
+    return `<p class="hint" data-refund-notice="open">لو ألغيت قبل ${esc(latin(terms.deadlineDisplay))}، الإيداع بيرجع كامل.</p>`;
+  }
+  return '';
 }
 
 function cancelCard(p) {
@@ -130,7 +185,7 @@ function cancelCard(p) {
   <label for="reason">سبب الإلغاء (اختياري)</label>
   <input id="reason" name="reason" maxlength="200" placeholder="مثلاً: الميعاد مش مناسب">
   <button class="btn danger" type="submit" style="margin-top:12px">إلغاء الحجز</button>
-  <p class="hint">${esc(p.policy.lines[0] || '')}</p>
+  <p class="hint">${esc(cancelTermsLine(p))}</p>
 </form>`;
 }
 
