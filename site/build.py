@@ -127,7 +127,7 @@ def head(title, depth=""):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} — {CFG['name']} · {CFG['tag']}</title>
-<meta name="description" content="سنان في المنصورة. أسعار معلنة، تسعة أطباء، وحجز على واتساب.">
+<meta name="description" content="سنان في المنصورة. أسعار معلنة، تسعة أطباء، وابتسامة طبيعية.">
 <link rel="stylesheet" href="{depth}assets/fonts3.css">
 <link rel="stylesheet" href="{depth}assets/site3.css">
 </head>
@@ -182,7 +182,7 @@ def footer():
         <path d="M12.4 26.6c3 2.2 12.2 2.2 15.2 0" fill="none" stroke="#F7B500" stroke-width="2.1" stroke-linecap="round"/>
       </svg></span><span><span class="wm">{CFG['name']}</span></span></a>
       <p class="tg">سنان في المنصورة من {CFG['since']}. أسعار معلنة، وتسعة أطباء بتخصصات،
-      والجمعة مفتوح. الحجز على واتساب وبيتأكد في نفس اليوم.</p>
+      وكنت خايفة... الحجز على واتساب وبيتأكد في نفس اليوم.</p>
       <p class="tg" style="margin-top:8px"><span class="num">{CFG['rating']}</span> من <span class="num">5</span> على جوجل · <span class="num">{CFG['reviews']}</span> تقييم</p>
       <div class="soc">
         <a href="{wa()}" aria-label="واتساب"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></a>
@@ -261,7 +261,7 @@ def home():
         <div class="sp">{d[1]}</div>
         <div class="ex">{d[2]}</div>
       </div>
-    </div>""" for d in DOCTORS[:3])
+    </div>""" for d in DOCTORS[:4])
 
     faq4 = "".join(f"""<details class="qa"><summary><span class="pm">+</span>{q}</summary>
       <div class="a">{a}</div></details>""" for q, a in FAQS[:4])
@@ -271,7 +271,7 @@ def home():
   <section class="hero">
     <div class="txt">
       <span class="eb"><i></i>سنان · المنصورة · من {CFG['since']}</span>
-      <h1>قبل ما نلمس سنّك،<br><span class="hl">بنفهم إيه اللي وجعك.<svg viewBox="0 0 200 10"
+      <h1>من الخوف<br><span class="hl">للحظة المراية.<svg viewBox="0 0 200 10"
         preserveAspectRatio="none"><path d="M3,7 C40,2 78,9 118,5 C148,2 174,7 197,4"
         fill="none" stroke="#F7B500" stroke-width="3.4" stroke-linecap="round"/></svg></span></h1>
       <p class="lede">الكشف <span class="num">150</span> جنيه، والعلاج بيبدأ بعد ما تعرف خطته وسعره.
@@ -299,11 +299,11 @@ def home():
       {TOOTH}
       <span class="ripple"></span>
       <div class="badge-f b1"><span class="ic"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></span>
-        <span><b>حجز على واتساب</b><span>من غير مكالمة</span></span></div>
+        <span><b>ابتسامة طبيعية</b><span>نتائج تدوم لسنوات</span></span></div>
       <div class="badge-f b2"><span class="ic"><svg viewBox="0 0 24 24"><use href="#i-shield"/></svg></span>
-        <span><b>خطة مكتوبة</b><span>وسعر قبل البدء</span></span></div>
+        <span><b>تقويم وزراعة</b><span>بخطط تقسيط ميسرة</span></span></div>
       <div class="badge-f b3"><span class="ic"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></span>
-        <span><b>الجمعة مفتوح</b><span>من 4 لـ 9 بالليل</span></span></div>
+        <span><b>كنت خايفة..</b><span>بس التجربة كانت مريحة جدًا</span></span></div>
     </div>
 
     <div class="feats">
@@ -331,7 +331,7 @@ def home():
     <div class="sh">
       <div>
         <span class="k">خدماتنا والأسعار</span>
-        <h2>اللي بنعمله، وبكام.</h2>
+        <h2>الخدمات والأسعار</h2>
         <p class="sub">ستة من أكتر العلاجات اللي بنشوفها. كل سعر جنبه وحدته، واللي مش بنعمله بنقولك عليه.</p>
       </div>
       <div class="side"><a class="link" href="services.html">كل الخدمات</a></div>
@@ -377,7 +377,7 @@ def home():
   </section>
 
   <section class="dband">
-    <div class="sh"><div><span class="k">فريقنا الطبي</span><h2>تسعة أطباء، وكل واحد له تخصص.</h2></div></div>
+    <div class="sh"><div><span class="k">فريقنا الطبي</span><h2>أطباء بتخصصات واضحة.</h2></div></div>
     {docs3}
     <p class="imgnote">الصور نماذج توضيحية.</p>
     <div class="more"><a class="btn ghost sm" href="doctors.html">كل الأطباء</a></div>
@@ -416,10 +416,10 @@ def home():
   </section>
 </div>
 
-<section class="band"><div class="wrap band-in">
+<section class="ref-exp"><div><p class="eyebrow">تجربة مختلفة</p><h2>تجربة مختلفة من أول دخولك العيادة</h2><p>أحدث الأجهزة، تعقيم كامل، فريق متخصص، وخطط تقسيط ميسرة — كل ده في مكان واحد، وبخطة مكتوبة قبل ما نبدأ.</p><p><strong>+12 سنة خبرة</strong> · بيانات عرض تجريبية</p><a class="btn" href="/booking/">احجز موعدك</a></div><img src="/assets/img/band-cta.jpg" alt="داخل عيادة أسنان — صورة توضيحية" loading="lazy"></section><section class="band"><div class="wrap band-in">
   <div>{slot_photo(150, 'صورة عينة', src='band-cta.jpg', alt='داخل عيادة أسنان — صورة توضيحية')}</div>
   <div>
-    <h2>مش عارف تبدأ منين؟</h2>
+    <h2>جاهز تبدأ رحلة ابتسامتك؟</h2>
     <p>ابعت لنا على واتساب وقولنا إيه اللي حاسس بيه. مش لازم تعرف اسم العلاج ولا تعرف تسعّر حاجة.</p>
     <div class="acts">
       <a class="btn" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span></a>
