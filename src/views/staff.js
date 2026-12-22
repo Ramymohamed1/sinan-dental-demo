@@ -44,13 +44,14 @@ function agendaPage({ agenda, staff, csrfToken, prevDate, nextDate, doctors = []
   const rows = agenda.items
     .map(
       (item) => `<tr>
-  <td class="num"><bdi>${esc(latin(item.time))}</bdi></td>
-  <td>${chip(item.statusLabel, item.status === 'CANCELLED' || item.status === 'EXPIRED' ? 'bad' : item.status === 'DONE' ? 'ok' : '')}
-      <div class="muted">${esc(item.code)}</div></td>
-  <td>${chip(item.deposit.labelAr, item.deposit.tone)}
+  <td class="ag-time num" data-label="الساعة"><bdi>${esc(latin(item.time))}</bdi></td>
+  <td class="ag-state" data-label="الحالة">${chip(item.statusLabel, item.status === 'CANCELLED' || item.status === 'EXPIRED' ? 'bad' : item.status === 'DONE' ? 'ok' : '')}
+      <div class="muted ag-code-inline">${esc(item.code)}</div></td>
+  <td class="ag-deposit" data-label="الإيداع">${chip(item.deposit.labelAr, item.deposit.tone)}
       <div class="muted num">${esc(moneyLine(item))}</div></td>
-  <td><a href="/staff/bookings/${esc(item.code)}">${esc(item.patient)}</a><div class="muted" dir="ltr">${esc(item.phone)}</div></td>
-  <td>${esc(item.service)}<div class="muted">${esc(item.doctor)}</div></td>
+  <td class="ag-who" data-label="المريض"><a href="/staff/bookings/${esc(item.code)}">${esc(item.patient)}</a><div class="muted" dir="ltr">${esc(item.phone)}</div></td>
+  <td class="ag-svc" data-label="الخدمة">${esc(item.service)}<div class="muted">${esc(item.doctor)}</div></td>
+  <td class="ag-code" data-label="كود الحجز"><code>${esc(item.code)}</code></td>
 </tr>`,
     )
     .join('');
@@ -81,10 +82,10 @@ function agendaPage({ agenda, staff, csrfToken, prevDate, nextDate, doctors = []
   ${agenda.summary.heldPiasters ? chip(`اتحجز ${latin(egp(agenda.summary.heldPiasters))} ج.م`, 'bad') : ''}
 </div>
 <p class="muted">الحجوزات المؤقتة (HELD) مش ظاهرة هنا: المريض لسه ما كمّلش بياناته.</p>
-<table>
+<div class="tscroll"><table class="agenda-table">
   <thead><tr><th>الساعة</th><th>الحجز</th><th>الإيداع</th><th>المريض</th><th>الخدمة</th></tr></thead>
   <tbody>${rows || '<tr><td colspan="5" class="muted">مفيش حجوزات في اليوم ده.</td></tr>'}</tbody>
-</table>`;
+</table></div>`;
   return page({ title: 'الأجندة', body, staff, csrfToken });
 }
 

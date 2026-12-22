@@ -124,6 +124,34 @@ label{display:block;font-size:11.5px;font-weight:700;color:var(--mute);margin:10
 .btn.ghost{background:#fff;color:var(--blue);border-color:#BFDCF7;box-shadow:none}
 .btn.danger{background:#fff;color:#A8331F;border-color:#E2B7AE;box-shadow:none}
 .btn.danger:hover{background:#FDF4F2;color:#8E2C1B;border-color:#C0392B}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tscroll td .muted,.tscroll td code{white-space:nowrap}
+.ag-code{display:none}
+/* Below 600 a row is a block, not a table row: one booking per card, nothing scrolls
+   sideways and the booking code never breaks mid-string. The table above 600 is
+   untouched, and the code it shows inside the status cell is hidden here in favour of
+   its own labelled line. */
+@media (max-width:599px){
+  .tscroll{overflow:visible}
+  .agenda-table{min-width:0;font-size:12px}
+  .agenda-table thead{display:none}
+  .agenda-table,.agenda-table tbody,.agenda-table tr,.agenda-table td{display:block;width:auto}
+  .agenda-table tr{display:flex;flex-direction:column;gap:7px;border:1px solid var(--line);
+    border-radius:14px;background:#fff;padding:11px 12px;margin-bottom:10px;direction:rtl;text-align:right}
+  .agenda-table td{border:0;padding:0;text-align:right}
+  .agenda-table td div,.agenda-table td a{text-align:right}
+  .agenda-table td[data-label]::before{content:attr(data-label);display:block;font-size:9.5px;
+    font-weight:700;color:var(--mute-2);margin-bottom:1px}
+  .agenda-table td.ag-time{order:1;font-size:15px;font-weight:800}
+  .agenda-table td.ag-state{order:2}
+  .agenda-table td.ag-who{order:3}
+  .agenda-table td.ag-svc{order:4}
+  .agenda-table td.ag-deposit{order:5;border-top:1px solid var(--line-2);padding-top:7px}
+  .agenda-table td.ag-code{order:6;display:block}
+  .agenda-table td.ag-code-inline,.agenda-table .ag-code-inline{display:none}
+  .agenda-table td.ag-time::before,.agenda-table td.ag-state::before{display:none}
+  .agenda-table td .muted{white-space:nowrap}
+}
 .btn[disabled]{opacity:.45;cursor:default;box-shadow:none}
 .btn.sm{height:36px;padding:0 13px;font-size:11.5px;width:auto}
 .pform{margin-top:10px}
