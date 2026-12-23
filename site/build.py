@@ -415,7 +415,7 @@ def home():
   </section>
 </div>
 
-<section class="ref-exp"><div><p class="eyebrow">تجربة مختلفة</p><h2>تجربة مختلفة من أول دخولك العيادة</h2><p>أحدث الأجهزة، تعقيم كامل، فريق متخصص، وخطط تقسيط ميسرة — كل ده في مكان واحد، وبخطة مكتوبة قبل ما نبدأ.</p><p><strong>+12 سنة خبرة</strong> · بيانات عرض تجريبية</p><a class="btn" href="booking.html">احجز الميعاد</a></div><img src="/assets/img/band-cta.jpg" alt="داخل عيادة أسنان — صورة توضيحية" loading="lazy"></section><section class="band"><div class="wrap band-in">
+<section class="ref-exp"><div><p class="eyebrow">تجربة مختلفة</p><h2>تجربة مختلفة من أول دخولك العيادة</h2><p>أحدث الأجهزة، تعقيم كامل، فريق متخصص، وخطط تقسيط ميسرة — كل ده في مكان واحد، وبخطة مكتوبة قبل ما نبدأ.</p><p>بيانات عرض تجريبية</p><a class="btn" href="booking.html">احجز الميعاد</a></div><img src="/assets/img/band-cta.jpg" alt="داخل عيادة أسنان — صورة توضيحية" loading="lazy"></section><section class="band"><div class="wrap band-in">
   <div>{slot_photo(150, 'صورة عينة', src='band-cta.jpg', alt='داخل عيادة أسنان — صورة توضيحية')}</div>
   <div>
     <h2>جاهز تبدأ رحلة ابتسامتك؟</h2>

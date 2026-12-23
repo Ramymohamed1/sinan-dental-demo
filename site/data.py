@@ -10,7 +10,8 @@
 #   name "سنان" ......................... fictional clinic name
 #   rating "4.8" ......................... fictional rating, out of 5
 #   reviews "312" ........................ fictional review count
-#   patients "6,400" ..................... fictional patient count
+#   (a fictional patient count used to live here; it was removed on 22 Dec 2026 because a
+#    number about how much work the clinic has done is the first thing a real clinic checks)
 #   since "2014" ......................... fictional founding year (12 years)
 #   DOCTORS, 9 entries ................... 9 fictional doctors, 9 specialities;
 #                                          every name, title and year is made up,
@@ -50,7 +51,6 @@ CFG = dict(
     since="2014",
     rating="4.8",
     reviews="312",
-    patients="6,400",
 )
 
 CLINIC = dict(
