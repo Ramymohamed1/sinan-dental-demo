@@ -18,10 +18,16 @@ function staffAuthRoutes(db) {
   const router = express.Router();
   const loginLimiter = createLimiter({ name: 'staff-login', windowMs: 60_000, max: 8 });
 
-  function attempt(email, password) {
+  const loginFailures = new Map();
+function attempt(email, password) {
+  const now = Date.now();
+  const rec = loginFailures.get(email);
+  if (rec && rec.lockedUntil > now) { const e = new Error('Account temporarily locked. Try again later.'); e.status = 429; e.code = 'account_locked'; throw e; }
     const row = db.prepare('SELECT * FROM staff WHERE lower(email) = ? AND is_active = 1').get(email);
     if (!row || !verifyPassword(password, row.password_hash)) {
       audit(db, { actorType: 'staff', actorId: email, action: 'staff.login_failed', entity: 'staff' });
+      const fails = (loginFailures.get(email)?.count || 0) + 1;
+      loginFailures.set(email, { count: fails, lockedUntil: fails >= 5 ? Date.now() + 15 * 60 * 1000 : 0 });
       return null;
     }
     // The hash carries its own cost, so a password made under the old scrypt settings
@@ -31,6 +37,7 @@ function staffAuthRoutes(db) {
       db.prepare('UPDATE staff SET password_hash = ? WHERE id = ?').run(hashPassword(password), row.id);
       audit(db, { actorType: 'staff', actorId: row.id, action: 'staff.password_rehashed', entity: 'staff', entityId: row.id });
     }
+    loginFailures.delete(email);
     const session = createSession(db, row.id);
     audit(db, { actorType: 'staff', actorId: row.id, action: 'staff.login', entity: 'staff', entityId: row.id });
     return { row, session };

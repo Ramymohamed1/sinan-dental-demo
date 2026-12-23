@@ -36,7 +36,7 @@ function createApp({ db, conf = config } = {}) {
       "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
         "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
-    if (conf.isProd) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();
   });
 
@@ -71,7 +71,7 @@ function createApp({ db, conf = config } = {}) {
 
   app.get('/health', (req, res) => {
     const clinic = db.prepare('SELECT name_ar FROM clinic WHERE id = 1').get();
-    res.json({ ok: true, clinic: clinic ? clinic.name_ar : null, time: new Date().toISOString(), timezone: conf.timezone });
+    res.json({ ok: true, commit: process.env.RENDER_GIT_COMMIT || null, clinic: clinic ? clinic.name_ar : null, time: new Date().toISOString(), timezone: conf.timezone });
   });
 
   // The clinic's public site, served from the same origin as the API so the booking
