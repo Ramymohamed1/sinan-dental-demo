@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 """Builds the سنان dental clinic site — static multi-page, one shared stylesheet."""
 import os, shutil, sys
-from urllib.parse import quote
 from data import CFG, CLINIC, NAV, DOCTORS, TREATMENTS, FAQS, SVC_IMG, DOC_IMG
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -10,23 +9,22 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get('SITE_OUT')
        or os.path.expanduser('~/dl/out/dental-site'))
 OUT = os.path.abspath(OUT)
-WA = "https://wa.me/" + CFG['wa_digits'] + "?text="
-
-
-def wa(text="أهلاً، عايز أحجز ميعاد في عيادة سنان."):
-    return WA + quote(text)
+# The phone/WhatsApp number is a fictional demo number, so there is deliberately
+# no tel:/wa.me link anywhere: those controls render as disabled, labelled
+# non-links (class "demo-off") until a real clinic supplies a real number.
+DEMO_TAG = '<span class="demo-tag">تجريبي</span>'
 
 
 
 TOOTH = """<svg class="tooth" viewBox="0 0 300 380" role="img" aria-label="سن">
 <defs>
   <linearGradient id="tBody" x1="0.15" y1="0.02" x2="0.9" y2="1">
-    <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#FBFDFF"/>
-    <stop offset="0.62" stop-color="#E8F1F9"/><stop offset="0.85" stop-color="#CFDFEF"/>
-    <stop offset="1" stop-color="#B9D0E6"/>
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#FBFEFD"/>
+    <stop offset="0.62" stop-color="#E6F7F2"/><stop offset="0.85" stop-color="#CCF0E6"/>
+    <stop offset="1" stop-color="#A7E8D8"/>
   </linearGradient>
   <linearGradient id="tRim" x1="1" y1="0.1" x2="0" y2="0.9">
-    <stop offset="0" stop-color="#7FB4DE" stop-opacity="0.45"/>
+    <stop offset="0" stop-color="#2DD4BF" stop-opacity="0.45"/>
     <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.1"/>
     <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.85"/>
   </linearGradient>
@@ -35,13 +33,13 @@ TOOTH = """<svg class="tooth" viewBox="0 0 300 380" role="img" aria-label="سن"
     <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
   </radialGradient>
   <radialGradient id="tRoot" cx="0.5" cy="0.42" r="0.62">
-    <stop offset="0" stop-color="#9FC4E2" stop-opacity="0"/>
-    <stop offset="0.72" stop-color="#9FC4E2" stop-opacity="0.12"/>
-    <stop offset="1" stop-color="#7FA9CF" stop-opacity="0.5"/>
+    <stop offset="0" stop-color="#5EEAD4" stop-opacity="0"/>
+    <stop offset="0.72" stop-color="#5EEAD4" stop-opacity="0.12"/>
+    <stop offset="1" stop-color="#14B8A6" stop-opacity="0.5"/>
   </radialGradient>
   <linearGradient id="tDrop" x1="0" y1="0" x2="0.6" y2="1">
     <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
-    <stop offset="1" stop-color="#8FD3F0" stop-opacity="0.8"/>
+    <stop offset="1" stop-color="#5EEAD4" stop-opacity="0.8"/>
   </linearGradient>
 </defs>
 <path d="M60,140 C56,100 76,66 104,58 C114,55 120,66 128,66 C138,66 142,54 152,54
@@ -67,7 +65,7 @@ TOOTH = """<svg class="tooth" viewBox="0 0 300 380" role="img" aria-label="سن"
       stroke-linecap="round" opacity="0.95"/>
 <path d="M196,80 C210,92 218,108 220,126" fill="none" stroke="#FFFFFF" stroke-width="4.5"
       stroke-linecap="round" opacity="0.55"/>
-<path d="M150,204 C150,222 150,240 150,252" fill="none" stroke="#8FB6D6" stroke-width="3"
+<path d="M150,204 C150,222 150,240 150,252" fill="none" stroke="#5EEAD4" stroke-width="3"
       stroke-linecap="round" opacity="0.35"/>
 <g fill="url(#tDrop)">
   <ellipse cx="46" cy="150" rx="5" ry="7.5" opacity="0.9"/>
@@ -144,9 +142,9 @@ def header(active):
   <a class="brand" href="index.html">
     <span class="mk"><svg viewBox="0 0 40 40"><defs>
       <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#2BA9E8"/><stop offset="1" stop-color="#1668CC"/>
+        <stop offset="0" stop-color="#14B8A6"/><stop offset="1" stop-color="#0F766E"/>
       </linearGradient></defs>
-      <rect x="1" y="1" width="38" height="38" rx="12" fill="#EAF4FF"/>
+      <rect x="1" y="1" width="38" height="38" rx="12" fill="#E6F7F2"/>
       <path d="M20 9c5 0 8.4 3 8.8 7.6.2 2.6-1 4.3-1.4 6.5-.4 2.2.4 4.7-.8 7-.8 1.6-2.6 1.6-3.3 0-.8-2.1-.3-4.3-1.2-6.1-.5-1.1-1.3-1.5-2.1-1.5s-1.6.4-2.1 1.5c-.9 1.8-.4 4-1.2 6.1-.7 1.6-2.5 1.6-3.3 0-1.2-2.3-.4-4.8-.8-7-.4-2.2-1.6-3.9-1.4-6.5C11.6 12 15 9 20 9z"
         fill="url(#lg1)"/>
       <path d="M12.4 26.6c3 2.2 12.2 2.2 15.2 0" fill="none" stroke="#F7B500" stroke-width="2.1" stroke-linecap="round"/>
@@ -155,10 +153,11 @@ def header(active):
     <span class="tg">{CFG['tag']}</span></span>
   </a>
   <div class="hd-cta">
-    <a class="hd-tel" href="{CFG['tel_href']}">
+    <span class="hd-tel demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">
       <span class="pi"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></span>
       <span><span class="k">الحجز والاستفسار</span><b class="num">{CFG['tel']}</b></span>
-    </a>
+      {DEMO_TAG}
+    </span>
     <a class="btn sm" href="booking.html">احجز الميعاد</a>
   </div>
   <nav class="nav">{"".join(parts)}</nav>
@@ -176,7 +175,7 @@ def footer():
   <div class="ft-in">
     <div>
       <a class="brand" href="index.html"><span class="mk"><svg viewBox="0 0 40 40">
-        <rect x="1" y="1" width="38" height="38" rx="12" fill="#EAF4FF"/>
+        <rect x="1" y="1" width="38" height="38" rx="12" fill="#E6F7F2"/>
         <path d="M20 9c5 0 8.4 3 8.8 7.6.2 2.6-1 4.3-1.4 6.5-.4 2.2.4 4.7-.8 7-.8 1.6-2.6 1.6-3.3 0-.8-2.1-.3-4.3-1.2-6.1-.5-1.1-1.3-1.5-2.1-1.5s-1.6.4-2.1 1.5c-.9 1.8-.4 4-1.2 6.1-.7 1.6-2.5 1.6-3.3 0-1.2-2.3-.4-4.8-.8-7-.4-2.2-1.6-3.9-1.4-6.5C11.6 12 15 9 20 9z"
           fill="url(#lg1)"/>
         <path d="M12.4 26.6c3 2.2 12.2 2.2 15.2 0" fill="none" stroke="#F7B500" stroke-width="2.1" stroke-linecap="round"/>
@@ -185,8 +184,8 @@ def footer():
       وكنت خايفة... الحجز على واتساب وبيتأكد في نفس اليوم.</p>
       <p class="tg" style="margin-top:8px"><span class="num">{CFG['rating']}</span> من <span class="num">5</span> · <span class="num">{CFG['reviews']}</span> تقييم · أرقام عينة للعرض</p>
       <div class="soc">
-        <a href="{wa()}" aria-label="واتساب"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></a>
-        <a href="{CFG['tel_href']}" aria-label="اتصل"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></a>
+        <span class="demo-off" role="img" aria-label="واتساب: رقم تجريبي، مش شغال" title="رقم تجريبي للعرض، مش شغال"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></span>
+        <span class="demo-off" role="img" aria-label="التليفون: رقم تجريبي، مش شغال" title="رقم تجريبي للعرض، مش شغال"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></span>
         <a href="contact.html" aria-label="العنوان والمواعيد"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></a>
       </div>
     </div>
@@ -198,7 +197,7 @@ def footer():
       <li>الجمعة · <span class="num">4:00</span> م – <span class="num">9:00</span> م</li></ul>
       <h4 style="margin-top:14px">العنوان</h4>
       <ul>{br}</ul>
-      <ul style="margin-top:10px"><li><a class="big num" href="{CFG['tel_href']}">{CFG['tel']}</a></li></ul>
+      <ul style="margin-top:10px"><li><span class="big num demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">{CFG['tel']}</span> {DEMO_TAG}</li></ul>
     </div>
   </div>
   <div class="ft-bar">
@@ -235,8 +234,8 @@ def clinic_block():
       <div class="s">{b['land']}</div>
       <div class="s dim">{b['detail']} · {b['note']}</div>
       <div class="hours-sm">{b['hours']}</div>
-      <div class="br-f"><a class="btn sm" href="{wa('أهلاً، عايز أحجز ميعاد في عيادة سنان.')}">احجز على واتساب</a>
-      <a class="link num" href="tel:{b['tel'].replace(' ', '')}">{b['tel']}</a></div>
+      <div class="br-f"><span class="btn sm demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">احجز على واتساب {DEMO_TAG}</span>
+      <span class="link num demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">{b['tel']} {DEMO_TAG}</span></div>
     </div></div>"""
 
 
@@ -421,8 +420,8 @@ def home():
     <h2>جاهز تبدأ رحلة ابتسامتك؟</h2>
     <p>ابعت لنا على واتساب وقولنا إيه اللي حاسس بيه. مش لازم تعرف اسم العلاج ولا تعرف تسعّر حاجة.</p>
     <div class="acts">
-      <a class="btn" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span></a>
-      <a class="btn ghost" href="{CFG['tel_href']}">كلّمنا</a>
+      <span class="btn demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span>
+      <span class="btn ghost demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">كلّمنا {DEMO_TAG}</span>
     </div>
   </div>
 </div></section>
@@ -477,7 +476,7 @@ def services_hub():
 <section class="band"><div class="wrap band-in">
   <div><h2>عايز تعرف حالتك محتاجة إيه؟</h2>
     <p>ابعت صورة أو قولنا الشكوى على واتساب، وإحنا نقولك تيجي لكشف ولا تستنى.</p></div>
-  <div class="acts"><a class="btn lg" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span></a></div>
+  <div class="acts"><span class="btn lg demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span></div>
 </div></section>
 """
 
@@ -497,8 +496,8 @@ def treatment(t):
     <p class="lede">{t['lede']}</p>
     <p class="lede" style="margin-top:8px"><b>لمين:</b> {t['who']}</p>
     <div class="meta">
-      <a class="btn" href="{wa('أهلاً، عايز أعرف أكتر عن ' + t['name'] + ' في عيادة سنان.')}">
-        <svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>اسأل على واتساب</a>
+      <span class="btn demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">
+        <svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>اسأل على واتساب {DEMO_TAG}</span>
       <a class="btn ghost" href="booking.html">احجز كشف</a>
       <span class="sample">أسعار عينة</span>
     </div>
@@ -529,7 +528,7 @@ def treatment(t):
 <section class="band"><div class="wrap band-in">
   <div><h2>محتاج تعرف التكلفة بالظبط؟</h2>
     <p>الكشف <span class="num">150</span> جنيه، وبيتخصم من العلاج. ابعت لنا على واتساب وإحنا نحدد معاك.</p></div>
-  <div class="acts"><a class="btn lg" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span></a></div>
+  <div class="acts"><span class="btn lg demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span></div>
 </div></section>
 """
 
@@ -548,16 +547,16 @@ def booking():
     <div>
       <div class="step-h"><span class="k num">01</span><h2>الخدمة</h2><span class="sample">أسعار عينة</span></div>
       <div class="opts" id="svcList">
-        <button class="opt on" type="button" data-slug="consultation" data-dur="30">
+        <button class="opt on" type="button" aria-pressed="true" data-slug="consultation" data-dur="30">
           <span class="l"><span class="rd"></span><span class="t">كشف أول مرة<span class="d">30 دقيقة · أشعة لو محتاجة</span></span></span>
           <span class="p"><span class="num">150</span> <i class="u">ج.م</i></span></button>
-        <button class="opt" type="button" data-slug="composite-filling" data-dur="45">
+        <button class="opt" type="button" aria-pressed="false" data-slug="composite-filling" data-dur="45">
           <span class="l"><span class="rd"></span><span class="t">حشو كومبوزيت<span class="d">45 دقيقة · جلسة واحدة</span></span></span>
           <span class="p"><span class="num">700</span> <i class="u">ج.م</i></span></button>
-        <button class="opt" type="button" data-slug="root-canal" data-dur="60">
+        <button class="opt" type="button" aria-pressed="false" data-slug="root-canal" data-dur="60">
           <span class="l"><span class="rd"></span><span class="t">علاج عصب<span class="d">60 دقيقة · الجلسة الأولى</span></span></span>
           <span class="p"><span class="num">900</span> <i class="u">ج.م</i></span></button>
-        <button class="opt" type="button" data-slug="cleaning" data-dur="40">
+        <button class="opt" type="button" aria-pressed="false" data-slug="cleaning" data-dur="40">
           <span class="l"><span class="rd"></span><span class="t">تنظيف جير<span class="d">40 دقيقة</span></span></span>
           <span class="p"><span class="num">600</span> <i class="u">ج.م</i></span></button>
       </div>
@@ -570,7 +569,7 @@ def booking():
       <div class="step-h"><span class="k num">03</span><h2>بياناتك</h2></div>
       <div class="fields">
         <label class="fld"><span>الاسم</span><input id="fName" type="text" placeholder="اسمك زي ما تحب نناديك" autocomplete="name"></label>
-        <label class="fld"><span>الموبايل</span><input id="fTel" type="tel" placeholder="01X XXXX XXXX" dir="ltr" style="text-align:left" autocomplete="tel"></label>
+        <label class="fld"><span>الموبايل</span><input id="fTel" type="tel" placeholder="01X XXXX XXXX" dir="ltr" style="text-align:start" autocomplete="tel"></label>
         <label class="fld wide"><span>حاجة تحب تقولها قبل ما تيجي؟ (اختياري)</span>
           <textarea id="fNote" placeholder="مثلاً: السن بياكلني بليل، أو جاي بس عشان أشعة"></textarea></label>
       </div>
@@ -578,8 +577,8 @@ def booking():
 
       <div class="bstate err" id="formErr" role="alert" hidden></div>
       <button class="btn wide" id="submitBk" type="button" disabled>تأكيد الميعاد</button>
-      <a class="btn wide" id="sendWa" data-wa="{CFG['wa_digits']}" href="{wa()}" target="_blank" rel="noopener" hidden>
-        <svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>ابعت الحجز على واتساب</a>
+      <span class="btn wide demo-off" id="sendWa" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال" hidden>
+        <svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>ابعت الحجز على واتساب {DEMO_TAG}</span>
     </div>
 
     <aside class="sum">
@@ -654,8 +653,8 @@ def contact():
     <p class="lede">العنوان لوحده مش كفاية، فبنقولك فوق إيه وجنب إيه. ولو مش عارف تيجي إزاي،
     كلّمنا وإحنا نمشي معاك.</p>
     <div class="meta">
-      <a class="btn" href="{wa()}"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span></a>
-      <a class="btn ghost" href="{CFG['tel_href']}">كلّمنا</a>
+      <span class="btn demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال"><svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span>
+      <span class="btn ghost demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">كلّمنا {DEMO_TAG}</span>
     </div>
   </div>
 
@@ -734,7 +733,7 @@ def main():
         page(t['slug'] + '.html', t['name'], treatment(t), 'services.html')
 
     import pages2
-    pages2.build(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist)
+    pages2.build(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist)
     print('built', len(os.listdir(OUT)), 'files')
 
 

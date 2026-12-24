@@ -28,9 +28,9 @@
   <a class="brand" href="index.html">
     <span class="mk"><svg viewBox="0 0 40 40"><defs>
       <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#2BA9E8"/><stop offset="1" stop-color="#1668CC"/>
+        <stop offset="0" stop-color="#14B8A6"/><stop offset="1" stop-color="#0F766E"/>
       </linearGradient></defs>
-      <rect x="1" y="1" width="38" height="38" rx="12" fill="#EAF4FF"/>
+      <rect x="1" y="1" width="38" height="38" rx="12" fill="#E6F7F2"/>
       <path d="M20 9c5 0 8.4 3 8.8 7.6.2 2.6-1 4.3-1.4 6.5-.4 2.2.4 4.7-.8 7-.8 1.6-2.6 1.6-3.3 0-.8-2.1-.3-4.3-1.2-6.1-.5-1.1-1.3-1.5-2.1-1.5s-1.6.4-2.1 1.5c-.9 1.8-.4 4-1.2 6.1-.7 1.6-2.5 1.6-3.3 0-1.2-2.3-.4-4.8-.8-7-.4-2.2-1.6-3.9-1.4-6.5C11.6 12 15 9 20 9z"
         fill="url(#lg1)"/>
       <path d="M12.4 26.6c3 2.2 12.2 2.2 15.2 0" fill="none" stroke="#F7B500" stroke-width="2.1" stroke-linecap="round"/>
@@ -39,10 +39,11 @@
     <span class="tg">طب وتجميل الأسنان · المنصورة</span></span>
   </a>
   <div class="hd-cta">
-    <a class="hd-tel" href="tel:+20500000000">
+    <span class="hd-tel demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">
       <span class="pi"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></span>
       <span><span class="k">الحجز والاستفسار</span><b class="num">050 000 0000</b></span>
-    </a>
+      <span class="demo-tag">تجريبي</span>
+    </span>
     <a class="btn sm" href="booking.html">احجز الميعاد</a>
   </div>
   <nav class="nav"><a href="index.html">الرئيسية</a><a href="about.html">عن العيادة</a><a href="services.html">الخدمات</a><a href="doctors.html">الأطباء</a><a href="booking.html" class="on">الحجز</a><a href="reviews.html">آراء المرضى</a><a href="faq.html">أسئلة شائعة</a><a href="contact.html">اتصل بنا</a></nav>
@@ -59,16 +60,16 @@
     <div>
       <div class="step-h"><span class="k num">01</span><h2>الخدمة</h2><span class="sample">أسعار عينة</span></div>
       <div class="opts" id="svcList">
-        <button class="opt on" type="button" data-slug="consultation" data-dur="30">
+        <button class="opt on" type="button" aria-pressed="true" data-slug="consultation" data-dur="30">
           <span class="l"><span class="rd"></span><span class="t">كشف أول مرة<span class="d">30 دقيقة · أشعة لو محتاجة</span></span></span>
           <span class="p"><span class="num">150</span> <i class="u">ج.م</i></span></button>
-        <button class="opt" type="button" data-slug="composite-filling" data-dur="45">
+        <button class="opt" type="button" aria-pressed="false" data-slug="composite-filling" data-dur="45">
           <span class="l"><span class="rd"></span><span class="t">حشو كومبوزيت<span class="d">45 دقيقة · جلسة واحدة</span></span></span>
           <span class="p"><span class="num">700</span> <i class="u">ج.م</i></span></button>
-        <button class="opt" type="button" data-slug="root-canal" data-dur="60">
+        <button class="opt" type="button" aria-pressed="false" data-slug="root-canal" data-dur="60">
           <span class="l"><span class="rd"></span><span class="t">علاج عصب<span class="d">60 دقيقة · الجلسة الأولى</span></span></span>
           <span class="p"><span class="num">900</span> <i class="u">ج.م</i></span></button>
-        <button class="opt" type="button" data-slug="cleaning" data-dur="40">
+        <button class="opt" type="button" aria-pressed="false" data-slug="cleaning" data-dur="40">
           <span class="l"><span class="rd"></span><span class="t">تنظيف جير<span class="d">40 دقيقة</span></span></span>
           <span class="p"><span class="num">600</span> <i class="u">ج.م</i></span></button>
       </div>
@@ -81,7 +82,7 @@
       <div class="step-h"><span class="k num">03</span><h2>بياناتك</h2></div>
       <div class="fields">
         <label class="fld"><span>الاسم</span><input id="fName" type="text" placeholder="اسمك زي ما تحب نناديك" autocomplete="name"></label>
-        <label class="fld"><span>الموبايل</span><input id="fTel" type="tel" placeholder="01X XXXX XXXX" dir="ltr" style="text-align:left" autocomplete="tel"></label>
+        <label class="fld"><span>الموبايل</span><input id="fTel" type="tel" placeholder="01X XXXX XXXX" dir="ltr" style="text-align:start" autocomplete="tel"></label>
         <label class="fld wide"><span>حاجة تحب تقولها قبل ما تيجي؟ (اختياري)</span>
           <textarea id="fNote" placeholder="مثلاً: السن بياكلني بليل، أو جاي بس عشان أشعة"></textarea></label>
       </div>
@@ -89,8 +90,8 @@
 
       <div class="bstate err" id="formErr" role="alert" hidden></div>
       <button class="btn wide" id="submitBk" type="button" disabled>تأكيد الميعاد</button>
-      <a class="btn wide" id="sendWa" data-wa="20500000000" href="https://wa.me/20500000000?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%AD%D8%AC%D8%B2%20%D9%85%D9%8A%D8%B9%D8%A7%D8%AF%20%D9%81%D9%8A%20%D8%B9%D9%8A%D8%A7%D8%AF%D8%A9%20%D8%B3%D9%86%D8%A7%D9%86." target="_blank" rel="noopener" hidden>
-        <svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>ابعت الحجز على واتساب</a>
+      <span class="btn wide demo-off" id="sendWa" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال" hidden>
+        <svg class="wa-i" viewBox="0 0 16 16"><use href="#i-wa"/></svg>ابعت الحجز على واتساب <span class="demo-tag">تجريبي</span></span>
     </div>
 
     <aside class="sum">
@@ -112,7 +113,7 @@
   <div class="ft-in">
     <div>
       <a class="brand" href="index.html"><span class="mk"><svg viewBox="0 0 40 40">
-        <rect x="1" y="1" width="38" height="38" rx="12" fill="#EAF4FF"/>
+        <rect x="1" y="1" width="38" height="38" rx="12" fill="#E6F7F2"/>
         <path d="M20 9c5 0 8.4 3 8.8 7.6.2 2.6-1 4.3-1.4 6.5-.4 2.2.4 4.7-.8 7-.8 1.6-2.6 1.6-3.3 0-.8-2.1-.3-4.3-1.2-6.1-.5-1.1-1.3-1.5-2.1-1.5s-1.6.4-2.1 1.5c-.9 1.8-.4 4-1.2 6.1-.7 1.6-2.5 1.6-3.3 0-1.2-2.3-.4-4.8-.8-7-.4-2.2-1.6-3.9-1.4-6.5C11.6 12 15 9 20 9z"
           fill="url(#lg1)"/>
         <path d="M12.4 26.6c3 2.2 12.2 2.2 15.2 0" fill="none" stroke="#F7B500" stroke-width="2.1" stroke-linecap="round"/>
@@ -121,8 +122,8 @@
       وكنت خايفة... الحجز على واتساب وبيتأكد في نفس اليوم.</p>
       <p class="tg" style="margin-top:8px"><span class="num">4.8</span> من <span class="num">5</span> · <span class="num">312</span> تقييم · أرقام عينة للعرض</p>
       <div class="soc">
-        <a href="https://wa.me/20500000000?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%AD%D8%AC%D8%B2%20%D9%85%D9%8A%D8%B9%D8%A7%D8%AF%20%D9%81%D9%8A%20%D8%B9%D9%8A%D8%A7%D8%AF%D8%A9%20%D8%B3%D9%86%D8%A7%D9%86." aria-label="واتساب"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></a>
-        <a href="tel:+20500000000" aria-label="اتصل"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></a>
+        <span class="demo-off" role="img" aria-label="واتساب: رقم تجريبي، مش شغال" title="رقم تجريبي للعرض، مش شغال"><svg viewBox="0 0 16 16"><use href="#i-wa"/></svg></span>
+        <span class="demo-off" role="img" aria-label="التليفون: رقم تجريبي، مش شغال" title="رقم تجريبي للعرض، مش شغال"><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></span>
         <a href="contact.html" aria-label="العنوان والمواعيد"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></a>
       </div>
     </div>
@@ -134,7 +135,7 @@
       <li>الجمعة · <span class="num">4:00</span> م – <span class="num">9:00</span> م</li></ul>
       <h4 style="margin-top:14px">العنوان</h4>
       <ul><li><b>شارع الجمهورية، فوق صيدلية النور</b><br><span class="dim">أمام مسجد النور، على بعد دقيقتين من ميدان الشناوي · الدور التاني، فيه أسانسير</span></li></ul>
-      <ul style="margin-top:10px"><li><a class="big num" href="tel:+20500000000">050 000 0000</a></li></ul>
+      <ul style="margin-top:10px"><li><span class="big num demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">050 000 0000</span> <span class="demo-tag">تجريبي</span></li></ul>
     </div>
   </div>
   <div class="ft-bar">

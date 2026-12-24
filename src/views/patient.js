@@ -232,11 +232,11 @@ const PICKER_JS = `<script>
       if(!j.isOpen){ msgEl.textContent='العيادة مقفولة اليوم ده.'; return; }
       var free=0;
       (j.slots||[]).forEach(function(s){
-        var b=el('button','pk-slot',latin(s.start)); b.type='button';
+        var b=el('button','pk-slot',latin(s.start)); b.type='button'; b.setAttribute('aria-pressed','false');
         if(s.state==='available'){ free++;
           b.addEventListener('click',function(){
-            Array.prototype.forEach.call(slotsEl.querySelectorAll('.pk-slot'),function(x){x.classList.remove('on');});
-            b.classList.add('on'); sel.time=s.start; ready();
+            Array.prototype.forEach.call(slotsEl.querySelectorAll('.pk-slot'),function(x){x.classList.remove('on');x.setAttribute('aria-pressed','false');});
+            b.classList.add('on'); b.setAttribute('aria-pressed','true'); sel.time=s.start; ready();
             msgEl.textContent='الميعاد الجديد: '+latin(s.start)+' · '+date;
           });
         } else { b.disabled=true; }
@@ -250,15 +250,15 @@ const PICKER_JS = `<script>
     daysEl.innerHTML=''; daysEl.removeAttribute('aria-busy');
     (j.days||[]).forEach(function(d,i){
       var p=String(d.date).split('-'), dt=new Date(+p[0],+p[1]-1,+p[2]);
-      var b=el('button','pk-day'); b.type='button';
+      var b=el('button','pk-day'); b.type='button'; b.setAttribute('aria-pressed','false');
       b.appendChild(el('span','w',WD[dt.getDay()]));
       b.appendChild(el('span','d',String(dt.getDate())));
       b.appendChild(el('span','m',MO[dt.getMonth()]));
       if(!d.isOpen) b.disabled=true;
-      if(i===0){ b.classList.add('on'); sel.date=d.date; loadSlots(d.date); }
+      if(i===0){ b.classList.add('on'); b.setAttribute('aria-pressed','true'); sel.date=d.date; loadSlots(d.date); }
       b.addEventListener('click',function(){
-        Array.prototype.forEach.call(daysEl.querySelectorAll('.pk-day'),function(x){x.classList.remove('on');});
-        b.classList.add('on'); sel.date=d.date; sel.time=null; ready(); loadSlots(d.date);
+        Array.prototype.forEach.call(daysEl.querySelectorAll('.pk-day'),function(x){x.classList.remove('on');x.setAttribute('aria-pressed','false');});
+        b.classList.add('on'); b.setAttribute('aria-pressed','true'); sel.date=d.date; sel.time=null; ready(); loadSlots(d.date);
       });
       daysEl.appendChild(b);
     });

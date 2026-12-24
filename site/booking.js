@@ -2,7 +2,8 @@
    Step 1 service, step 2 day + time against the API, step 3 details, then the
    hold is created and the patient goes to their own page (/b/:code) where the
    deposit states live. In demo mode (file://, no API) the same picker renders
-   sample data and the button hands off to WhatsApp. */
+   sample data and the WhatsApp control is a disabled, demo-labelled
+   non-link (the number is fictional). */
 (function (w, d) {
   'use strict';
 
@@ -13,7 +14,7 @@
 
   var S = {
     services: [], methods: [], days: [], service: null, day: null, slot: null,
-    catalog: null, busy: false, waDigits: ''
+    catalog: null, busy: false
   };
 
   /* ------------------------------------------------------------- rendering */
@@ -34,6 +35,7 @@
     S.services.forEach(function (s, i) {
       var o = el('button', 'opt' + (i === 0 ? ' on' : ''));
       o.type = 'button'; o.setAttribute('data-slug', s.slug);
+      o.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
 
       var l = el('span', 'l'), rd = el('span', 'rd');
       var t = el('span', 't', s.titleAr);
@@ -57,7 +59,9 @@
   function pickService(s, silent) {
     S.service = s;
     Array.prototype.forEach.call(d.querySelectorAll('#svcList .opt'), function (x) {
-      x.classList.toggle('on', x.getAttribute('data-slug') === s.slug);
+      var on = x.getAttribute('data-slug') === s.slug;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     $('sumSvc').textContent = s.titleAr;
     $('sumPrice').textContent = s.price;
@@ -82,6 +86,7 @@
     S.days.forEach(function (day, i) {
       var b = el('button', 'day' + (S.day && S.day.iso === day.iso ? ' on' : ''));
       b.type = 'button';
+      b.setAttribute('aria-pressed', S.day && S.day.iso === day.iso ? 'true' : 'false');
       if (!day.isOpen) b.classList.add('shut');
       b.appendChild(el('span', 'w', WD[day.weekday]));
       b.appendChild(num(day.day));
@@ -99,6 +104,7 @@
     S.day = day;
     Array.prototype.forEach.call(d.querySelectorAll('#dayStrip .day'), function (b, i) {
       b.classList.toggle('on', S.days[i] === day);
+      b.setAttribute('aria-pressed', S.days[i] === day ? 'true' : 'false');
     });
     var head = $('dayHead');
     if (head) {
@@ -174,7 +180,7 @@
     var free = S.slots.slots.filter(function (s) { return s.state === 'available'; });
     if (!free.length) {
       area.appendChild(panel('warn', 'مفيش مواعيد فاضية في اليوم ده.',
-        'كل المواعيد محجوزة. شوف يوم تاني أو كلّمنا على واتساب.', 'اليوم اللي بعده', function () {
+        'كل المواعيد محجوزة. شوف يوم تاني.', 'اليوم اللي بعده', function () {
           var i = S.days.indexOf(S.day);
           if (S.days[i + 1]) pickDay(S.days[i + 1]);
         }));
@@ -200,6 +206,7 @@
         b.type = 'button';
         b.appendChild(num(s.time));
         if (s.state === 'available') {
+          b.setAttribute('aria-pressed', S.slot === s.time ? 'true' : 'false');
           if (S.slot === s.time) b.classList.add('on');
           b.addEventListener('click', function () { pickSlot(s); });
         } else {
@@ -217,7 +224,9 @@
   function pickSlot(s) {
     S.slot = s.time;
     Array.prototype.forEach.call(d.querySelectorAll('#slotArea .slot'), function (b) {
-      b.classList.toggle('on', b.textContent.indexOf(s.time) === 0);
+      var on = b.textContent.indexOf(s.time) === 0;
+      b.classList.toggle('on', on);
+      if (!b.disabled) b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     var t = $('sumTime');
     if (t) t.textContent = s.time;
@@ -243,30 +252,18 @@
     if (timeEl) timeEl.textContent = S.slot ? S.slot : '—';
     var ready = !!(S.service && S.day && S.slot) && !S.busy;
     if (btn) {
-      btn.hidden = !API.live;              // demo mode hands off to WhatsApp instead
+      btn.hidden = !API.live;              // demo mode shows the disabled WhatsApp control
       btn.disabled = !ready;
       btn.textContent = S.busy ? 'بنحجز لك...' : 'تأكيد الميعاد';
     }
     if (API.live) waLink(false); else waLink(true);
   }
 
-  /* ------------------------------------------------------- demo WhatsApp */
+  /* ------------------------------------------- demo WhatsApp (disabled) */
   function waLink(on) {
     var a = $('sendWa');
     if (!a) return;
     a.hidden = !on;
-    if (!on) return;
-    if (!on) return;
-    var msg = 'أهلاً، عايز أحجز في عيادة سنان.\n' +
-      'الخدمة: ' + (S.service ? S.service.titleAr : '') + '\n' +
-      'اليوم: ' + (S.day ? WD[S.day.weekday] + ' ' + S.day.day + ' ' + MO[S.day.month] : '') + '\n' +
-      'الساعة: ' + (S.slot ? t12(S.slot) : '') + '\n' +
-      'السعر التقديري: ' + (S.service ? S.service.price : '') + ' جنيه';
-    var n = $('fName'), t = $('fTel'), no = $('fNote');
-    if (n && n.value.trim()) msg += '\nالاسم: ' + n.value.trim();
-    if (t && t.value.trim()) msg += '\nالموبايل: ' + t.value.trim();
-    if (no && no.value.trim()) msg += '\nملاحظة: ' + no.value.trim();
-    a.href = 'https://wa.me/' + S.waDigits + '?text=' + encodeURIComponent(msg);
   }
 
   /* -------------------------------------------------------------- errors */
@@ -345,9 +342,6 @@
 
   /* ----------------------------------------------------------------- boot */
   function boot() {
-    var a = d.querySelector('a[data-wa]');
-    S.waDigits = a ? a.getAttribute('data-wa') : '';
-
     var btn = $('submitBk');
     if (btn) {
       btn.addEventListener('click', function () {
@@ -395,7 +389,7 @@
         if (area) {
           area.innerHTML = '';
           area.appendChild(panel('err', 'مش قادرين نوصل للحجز دلوقتي.',
-            e && e.message ? e.message : 'افتح الصفحة تاني أو كلّمنا على واتساب.', 'جرّب تاني',
+            e && e.message ? e.message : 'افتح الصفحة تاني بعد شوية.', 'جرّب تاني',
             function () { w.location.reload(); }));
         }
       });

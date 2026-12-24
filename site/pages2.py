@@ -3,13 +3,13 @@ from data import DOC_IMG
 """The four pages the brief unblocked: doctors, about, reviews, faq."""
 
 
-def doctors(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
+def doctors(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist):
     cards = "".join(f"""<div class="doc">
       <div class="ph-img"><img src="assets/img/{DOC_IMG.get(d[0], '')}" alt="طبيب أسنان — صورة توضيحية"></div>
       <div class="nm">{d[0]}</div>
       <div class="sp">{d[1]}</div>
       <div class="ex">{d[2]}</div>
-      <a class="lnk" href="{wa(f"أهلاً، عايز أحجز مع {d[0]} في عيادة سنان.")}">احجز مع {d[0]}</a>
+      <span class="lnk demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">احجز مع {d[0]} {DEMO_TAG}</span>
     </div>""" for d in DOCTORS)
     body = f"""
 <div class="wrap">
@@ -37,13 +37,13 @@ def doctors(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
 
 <section class="band"><div class="wrap band-in">
   <div><h2>عايز تحجز مع دكتور معين؟</h2><p>اكتب اسمه في رسالة الواتساب وإحنا نظبط الميعاد على جدوله.</p></div>
-  <div class="acts"><a class="btn lg" href="{wa()}">واتساب · <span class="num">{CFG['tel']}</span></a></div>
+  <div class="acts"><span class="btn lg demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span></div>
 </div></section>
 """
     page('doctors.html', 'الأطباء', body, 'doctors.html')
 
 
-def about(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
+def about(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist):
     body = f"""
 <div class="wrap">
   <div class="ph">
@@ -95,7 +95,7 @@ def about(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
 
 <section class="band"><div class="wrap band-in">
   <div><h2>تحب تشوف العيادة الأول؟</h2><p>تعالى كشف من غير أي شغل، ولو مش مقتنع مش لازم تكمل.</p></div>
-  <div class="acts"><a class="btn lg" href="{wa()}">واتساب · <span class="num">{CFG['tel']}</span></a></div>
+  <div class="acts"><span class="btn lg demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span></div>
 </div></section>
 """
     page('about.html', 'عن العيادة', body, 'about.html')
@@ -124,7 +124,7 @@ CASES = [
 ]
 
 
-def reviews(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
+def reviews(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist):
     cases = "".join(f"""<div class="case">
       <div class="pair">
         <div class="bf"><span class="lb">قبل</span><span class="hint">صورة عينة</span></div>
@@ -147,7 +147,8 @@ def reviews(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
     <h1>شكل صفحة الآراء.</h1>
     <p class="lede">آراء عينة مكتوبة للعرض، مش آراء مرضى حقيقيين. الأسماء مختصرة، والصور مواضع جاهزة.</p>
     <div class="meta">
-      <span class="fine"><span class="num">{CFG['rating']}</span> · <span class="num">{CFG['reviews']}</span> تقييم</span>
+      <span class="fine"><span class="num">{CFG['rating']}</span> من <span class="num">5</span> · <span class="num">{CFG['reviews']}</span> تقييم</span>
+      <span class="sample">أرقام عينة للعرض</span>
     </div>
   </div>
   <div class="rvs">{cards}</div>
@@ -176,7 +177,7 @@ def reviews(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
     page('reviews.html', 'آراء المرضى', body, 'reviews.html')
 
 
-def faq(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
+def faq(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist):
     items = "".join(f"""<div class="qa"><h3>{q}</h3><p>{a}</p></div>""" for q, a in FAQS)
     body = f"""
 <div class="wrap">
@@ -191,8 +192,8 @@ def faq(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
     <div class="sh"><h2>لسه محتاج تسأل؟</h2>
       <p class="sub">الواتساب أسرع من التليفون، وبنرد من 10 الصبح لـ 9 بالليل.</p></div>
     <div class="meta" style="margin-top:6px">
-      <a class="btn" href="{wa()}">واتساب · <span class="num">{CFG['tel']}</span></a>
-      <a class="btn ghost" href="{CFG['tel_href']}">كلّمنا</a>
+      <span class="btn demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">واتساب · <span class="num">{CFG['tel']}</span> {DEMO_TAG}</span>
+      <span class="btn ghost demo-off" aria-disabled="true" title="رقم تجريبي للعرض، مش شغال">كلّمنا {DEMO_TAG}</span>
     </div>
   </section>
 </div>
@@ -200,8 +201,8 @@ def faq(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
     page('faq.html', 'أسئلة شائعة', body, 'faq.html')
 
 
-def build(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist):
-    doctors(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist)
-    about(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist)
-    reviews(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist)
-    faq(page, FAQS, DOCTORS, CLINIC, CFG, wa, plist)
+def build(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist):
+    doctors(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist)
+    about(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist)
+    reviews(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist)
+    faq(page, FAQS, DOCTORS, CLINIC, CFG, DEMO_TAG, plist)

@@ -19,8 +19,8 @@
 #                                          a real person who is not a dentist here
 #   CLINIC ............................... one fictional clinic, one fictional
 #                                          address, one phone, one set of hours
-#   tel "050 000 0000" ................... fictional phone, also the WhatsApp
-#                                          number in wa_digits
+#   tel "050 000 0000" ................... fictional phone/WhatsApp number,
+#                                          shown labelled demo, never linked
 #   addr / addr2 ......................... fictional address: شارع الجمهورية
 #                                          أمام مسجد النور المنصورة، الدور التاني
 #                                          فوق صيدلية النور
@@ -43,9 +43,8 @@ All clinic facts, names, prices and counts are demo placeholders."""
 CFG = dict(
     name="سنان",
     tag="طب وتجميل الأسنان · المنصورة",
-    tel="050 000 0000",
-    tel_href="tel:+20500000000",
-    wa_digits="20500000000",          # wa.me needs the international form
+    tel="050 000 0000",               # display only: no tel:/wa.me link is
+                                      # rendered for this fictional number
     addr="شارع الجمهورية، أمام مسجد النور، المنصورة",
     addr2="الدور التاني، فوق صيدلية النور",
     since="2014",
